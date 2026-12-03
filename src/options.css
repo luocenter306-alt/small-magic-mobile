@@ -12,5 +12,7 @@
 #graphics-panel input[type=checkbox] { width: 24px; height: 24px; accent-color: #f1d9a4; }
 #graphics-panel output { min-width: 38px; text-align: right; font-size: 12px; }
 body.touch .touch-top { top: max(66px, calc(env(safe-area-inset-top) + 54px)); }
+body.compact-game .player-tools { top: calc(4px + env(safe-area-inset-top)); }
+body.compact-game .touch-top { top: calc(54px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); gap: 6px; }
 html[lang=zh-CN] #spells .name { letter-spacing: .12em; }
 @media (orientation: portrait) { body.touch .player-tools { top: max(90px, calc(env(safe-area-inset-top) + 78px)); } body.touch .touch-top { top: max(145px, calc(env(safe-area-inset-top) + 133px)); } body.touch #graphics-panel { top: max(145px, calc(env(safe-area-inset-top) + 133px)); max-height: calc(100dvh - 170px); } }

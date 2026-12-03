@@ -510,6 +510,7 @@ if (!capture) {
   const BACK = { do: 'back', text: 'Back' };
   const key = (k, what) => `<i>${k}</i><span>${what}</span>`;
   let settingChoice;
+  let fullscreenUnavailable = false;
   const settings = {
     sound: { key: 'sound', title: 'Sound', values: [[true, 'On'], [false, 'Off']] },
     music: { key: 'music', title: 'Music', values: [[true, 'On'], [false, 'Off']] },
@@ -579,7 +580,14 @@ if (!capture) {
     }),
     pause: () => ({
       title: net?.playing ? '' : 'Paused',
-      lines: [{ do: 'resume', text: 'Resume' }, { do: 'controls', text: 'Controls' }, { do: 'settings', text: 'Settings' }, { do: 'leave', text: net?.playing ? 'Leave the duel' : 'Leave to the title' }],
+      text: fullscreenUnavailable ? '<p class="fullscreen-notice" role="status">Fullscreen is unavailable here. Try opening the game in your browser.</p>' : '',
+      lines: [
+        { do: 'resume', text: 'Resume' },
+        { do: 'fullscreen', text: document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen' },
+        { do: 'controls', text: 'Controls' },
+        { do: 'settings', text: 'Settings' },
+        { do: 'leave', text: net?.playing ? 'Leave the duel' : 'Leave to the title' },
+      ],
     }),
     credits: () => ({
       title: 'Credits',
@@ -608,6 +616,15 @@ if (!capture) {
     act: (l) => {
       const act = l.do;
       if (act === 'resume') { if (net?.playing) shut(); else setPaused(false); return; }
+      if (act === 'fullscreen') {
+        fullscreenUnavailable = false;
+        const result = document.fullscreenElement
+          ? document.exitFullscreen()
+          : document.fullscreenEnabled && document.documentElement.requestFullscreen?.();
+        if (!result) { fullscreenUnavailable = true; menu.draw(); return; }
+        result.catch(() => { fullscreenUnavailable = true; }).finally(() => menu.draw());
+        return;
+      }
       if (act === 'leave') return leave();
       if (act === 'practise') start();
       else if (act === 'friend') { copied = null; net.friend(); }
@@ -632,6 +649,10 @@ if (!capture) {
       else if (pages[act]) page(act);
     },
   }) : null;
+  document.addEventListener('fullscreenchange', () => {
+    fullscreenUnavailable = false;
+    if (menu?.page === 'pause') menu.draw();
+  });
   // (what the menu shows follows what is going on with the other player)
   const draw = () => {
     if (!menu || !titled) return;

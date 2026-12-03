@@ -1,5 +1,7 @@
 // Exact UI translations preserve the markup and event handlers of the original game.
 export const ZH = {
+  'Fullscreen': '全屏', 'Exit fullscreen': '退出全屏',
+  'Fullscreen is unavailable here. Try opening the game in your browser.': '当前页面无法全屏，请尝试在手机浏览器中打开。',
   'Rotate to landscape': '请横屏游玩', 'Turn your phone sideways to play.': '将手机横过来，即可进入游戏。',
   'Camera': '摄像头', 'Close camera': '关闭摄像头',
   'Open palm to aim. Pinch, move, then release to cut. Hold a fist to reset.': '张开手掌瞄准。捏合并移动，松开斩击。握拳重置。',

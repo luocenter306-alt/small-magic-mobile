@@ -22,3 +22,12 @@
 @media (max-height: 420px) {
   #hand-camera .hand-guide { display: none; }
 }
+body.compact-game #hand-camera {
+  top: calc(66px + env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  width: clamp(100px, 19vw, 136px);
+}
+body.compact-game #hand-camera video { max-height: 16dvh; }
+@media (max-height: 275px) and (orientation: landscape) {
+  body.compact-game #hand-camera { left: calc(112px + env(safe-area-inset-left)); }
+}

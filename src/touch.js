@@ -14,6 +14,16 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
     </div>
     ${duel ? '' : `<div class="touch-spells"><button type="button" data-action="spells">Choose spell</button>${toggleCamera ? '<button type="button" data-action="camera" aria-pressed="false">Camera</button>' : ''}</div>`}`;
   document.body.append(root);
+  const viewport = document.defaultView.visualViewport;
+  const fitControls = () => {
+    const height = Math.min(viewport?.height ?? Infinity, document.defaultView.innerHeight);
+    if (!height) return;
+    root.style.height = `${height}px`;
+    document.body.classList.toggle('compact-game', height < 350);
+  };
+  fitControls();
+  addEventListener('resize', fitControls);
+  viewport?.addEventListener('resize', fitControls);
   const stick = root.querySelector('#touch-stick');
   const knob = stick.querySelector('i');
   const held = new Map();
