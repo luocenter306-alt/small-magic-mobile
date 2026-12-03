@@ -1,6 +1,6 @@
 import './touch.css';
 
-export function createTouchControls(input, { state, pause, reset, chooseSpell, cancel, interrupt, wake, duel = false }) {
+export function createTouchControls(input, { state, pause, reset, chooseSpell, toggleCamera, cancel, interrupt, wake, duel = false }) {
   const root = document.createElement('div');
   root.id = 'touch-controls';
   root.setAttribute('aria-label', 'Touch game controls');
@@ -12,7 +12,7 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, c
       ${duel ? '<button type="button" data-hold="ward">Ward</button><button type="button" data-hold="frost">Frost</button><button type="button" data-hold="wall">Wall of stone</button><button type="button" data-hold="blast">Explosion</button>' : ''}
       <button type="button" data-hold="cast" class="touch-cast">${duel ? 'Lightning / fire' : 'Cast'}<br><small>hold to charge</small></button>
     </div>
-    ${duel ? '' : '<div class="touch-spells"><button type="button" data-action="spells">Choose spell</button></div>'}`;
+    ${duel ? '' : `<div class="touch-spells"><button type="button" data-action="spells">Choose spell</button>${toggleCamera ? '<button type="button" data-action="camera" aria-pressed="false">Camera</button>' : ''}</div>`}`;
   document.body.append(root);
   const stick = root.querySelector('#touch-stick');
   const knob = stick.querySelector('i');
@@ -84,7 +84,7 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, c
       button.classList.add('held');
     });
   }
-  const actions = { pause, reset, spells: chooseSpell, cancel };
+  const actions = { pause, reset, spells: chooseSpell, camera: toggleCamera, cancel };
   for (const button of root.querySelectorAll('[data-action]')) {
     let pressed = null;
     button.addEventListener('pointerdown', e => {
@@ -159,6 +159,11 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, c
       edges.clear();
     },
     clear,
+    cameraActive(value) {
+      const button = root.querySelector('[data-action="camera"]');
+      button?.setAttribute('aria-pressed', String(value));
+      if (button) button.textContent = value ? 'Close camera' : 'Camera';
+    },
   };
   const sync = () => {
     const wasVisible = !root.hidden;

@@ -32,7 +32,7 @@ the sandbox alone.
 This repository starts from **v2.2.1** (commit `5a8fc4bbdfa75313a2bbb36ab4ffc66a2df4c1a7`), the MIT-licensed release.
 Later upstream releases use the Patch licence and are not part of this repository.
 
-Run `npm ci`, `npm run build`, then `npm run serve:lan`. On a phone using the same Wi-Fi, open port 5551 at your computer's Wi-Fi IPv4 address. Landscape gives more room. Controls release on touch cancellation, focus loss, pause and rotation.
+Run `npm ci`, `npm run build`, then `npm run serve:lan`. On a phone using the same Wi-Fi, open port 5551 at your computer's Wi-Fi IPv4 address. Turn the phone sideways to play. Returning to portrait pauses the game and closes the camera. Touch controls release on touch cancellation, focus loss, pause and rotation.
 
 The included source runs the sandbox without the separately licensed wizard and additional sound recordings
 (see MISSING_ASSETS.md). Those assets have not been fetched for this version.
@@ -76,6 +76,8 @@ Run `npm run test:options` to check language switching, custom settings persiste
 Tap **Tap to begin**. Drag the left joystick to move and swipe the scene to aim. Tap **Choose spell** to open the list and select a spell. Hold **Cast** to charge or channel it. Tap **Jump** to jump or use **Dash / sprint** to move faster.
 
 For **Cleave**, tap Cast once to stop time. Hold Cast and swipe the scene to draw a cut, then release Cast. Use **Cancel cut** to exit or **Reset** to rebuild the meadow.
+
+Tap **Camera** to select Cleave and enable hand gestures. Hold an open palm to aim, pinch thumb and index finger and move to draw a cut, then release the pinch to strike. Hold a fist for about a second to reset the meadow. Use the HTTPS site on a phone. Camera frames are processed locally. **Close camera** stops the stream.
 
 Use **Pause** to open touch instructions or settings. Select an option to adjust sound or swipe sensitivity. Graphics and language have their own controls on the game screen.
 

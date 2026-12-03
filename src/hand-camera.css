@@ -1,0 +1,24 @@
+#hand-camera {
+  position: fixed;
+  z-index: 4;
+  top: max(85px, calc(env(safe-area-inset-top) + 73px));
+  left: max(12px, env(safe-area-inset-left));
+  width: clamp(116px, 20vw, 164px);
+  padding: 6px;
+  box-sizing: border-box;
+  border: 1px solid #f1d9a47d;
+  border-radius: 10px;
+  background: #1a1428ef;
+  color: #fff1cf;
+  font: 13px/1.4 system-ui, sans-serif;
+  pointer-events: none;
+}
+#hand-camera .hand-video { position: relative; overflow: hidden; border-radius: 6px; }
+#hand-camera video { width: 100%; max-height: 20dvh; display: block; object-fit: fill; transform: scaleX(-1); background: #100c19; }
+#hand-camera .hand-dot { position: absolute; width: 8px; height: 8px; border-radius: 100%; background: #ffe3a2; transform: translate(-50%, -50%); }
+#hand-camera p { margin: 4px 0 0; }
+#hand-camera.camera-error .hand-video, body.menued #hand-camera { display: none; }
+#touch-controls [data-action="camera"][aria-pressed="true"] { background: #624d32; border-color: #ffe2a0; }
+@media (max-height: 420px) {
+  #hand-camera .hand-guide { display: none; }
+}

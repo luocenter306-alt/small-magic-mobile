@@ -1,5 +1,15 @@
 // Exact UI translations preserve the markup and event handlers of the original game.
 export const ZH = {
+  'Rotate to landscape': '请横屏游玩', 'Turn your phone sideways to play.': '将手机横过来，即可进入游戏。',
+  'Camera': '摄像头', 'Close camera': '关闭摄像头',
+  'Open palm to aim. Pinch, move, then release to cut. Hold a fist to reset.': '张开手掌瞄准。捏合并移动，松开斩击。握拳重置。',
+  'Waiting for camera permission…': '等待摄像头授权…', 'Loading hand tracking…': '正在加载手势识别…',
+  'Show one hand': '请将一只手放进画面', 'Open the HTTPS game link to use the camera.': '请打开 HTTPS 版游戏使用摄像头。',
+  'Camera disconnected. Tap Camera to retry.': '摄像头已断开，点摄像头重试。',
+  'Camera blocked. Allow camera access in your browser and retry.': '摄像头权限被拒绝，请在浏览器中允许后重试。',
+  'No camera found.': '未找到摄像头。',
+  'Camera is busy. Close other camera apps and retry.': '摄像头被占用，请关闭其他摄像头应用后重试。',
+  'Hand tracking could not start. Tap Camera to retry.': '手势识别启动失败，请点摄像头重试。',
   'Choose spell': '选择法术', 'Open the list and tap the spell you want': '打开列表，轻触想用的法术',
   'Swipe sensitivity': '滑动灵敏度', 'slow': '低', 'gentle': '较低', 'as made': '标准', 'quick': '较高', 'fast': '高',
   'Adjust sound, music and swipe sensitivity': '调节声音、音乐与滑动灵敏度',

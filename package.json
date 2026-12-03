@@ -7,6 +7,7 @@
     "serve": "node tools/serve.mjs dist 5550",
     "serve:lan": "node tools/serve.mjs dist 5551 0.0.0.0",
     "test:touch": "node tools/touch-check.mjs",
+    "test:hands": "node tools/hand-gestures-check.mjs",
     "test:options": "node tools/options-check.mjs"
   },
   "dependencies": {

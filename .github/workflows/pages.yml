@@ -19,6 +19,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:touch
+      - run: npm run test:hands
       - run: npm run test:options
       - run: npm run build
       - uses: actions/configure-pages@v5

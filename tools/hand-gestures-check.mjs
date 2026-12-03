@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { createCleaveGestures } from '../src/hand-gestures.js';
+
+const palm = [[0,0],[-.3,-.15],[-.45,-.4],[-.65,-.72],[-.88,-1.1],[-.3,-.95],[-.35,-1.35],[-.37,-1.6],[-.38,-1.85],[0,-1],[0,-1.45],[0,-1.72],[0,-2],[.25,-.95],[.28,-1.35],[.29,-1.6],[.3,-1.82],[.48,-.85],[.52,-1.20],[.56,-1.37],[.6,-1.52]];
+const fist = [[0,0],[-.3,-.15],[-.45,-.4],[-.35,-.65],[-.1,-.75],[-.3,-.95],[-.38,-1.25],[-.33,-.95],[-.3,-.62],[0,-1],[-.02,-1.3],[-.05,-.98],[-.06,-.64],[.25,-.95],[.25,-1.3],[.24,-.96],[.22,-.62],[.48,-.85],[.48,-1.08],[.46,-.86],[.43,-.62]];
+const pinch = palm.map((xy, i) => i === 4 ? [-.39,-1.8] : xy);
+const neutral = palm.map((xy, i) => i === 4 ? [-.8,-.7] : i === 12 ? [0,-1.46] : xy);
+let phase = 'idle', previous = false, time = 300, cancels = 0, resets = 0;
+const gestures = createCleaveGestures({
+  phase: () => phase,
+  cancel: () => { phase = 'idle'; previous = false; cancels++; },
+  reset: () => { phase = 'idle'; resets++; },
+});
+const next = (pose, x = 0.5, touch = false, ms = 50) => {
+  time += ms;
+  if (pose !== undefined) gestures.sample(pose?.map(([dx, dy]) => ({ x: x + dx * .18, y: .7 + dy * .18 })) ?? null, time, 4 / 3);
+  const state = gestures.read(time, touch);
+  if (state.cast && !previous) phase = phase === 'idle' ? 'aim' : phase === 'aim' ? 'draw' : phase;
+  else if (!state.cast && previous && phase === 'draw') phase = 'strike';
+  previous = state.cast;
+  return state;
+};
+
+for (let i = 0; i < 6; i++) next(palm);
+assert.equal(phase, 'idle');
+next(palm);
+assert.equal(phase, 'aim');
+next(pinch); next(pinch); next(pinch);
+assert.equal(phase, 'draw');
+const from = next(pinch, .55).point;
+const to = next(pinch, .71).point;
+assert(to[0] < from[0], 'pinch moves across the mirrored preview');
+for (let i = 0; i < 4; i++) next(neutral);
+assert.equal(phase, 'draw', 'opening briefly does not release the cut');
+next(neutral);
+assert.equal(phase, 'strike', 'pinch release strikes');
+
+phase = 'idle';
+for (let i = 0; i < 5; i++) next(pinch);
+assert.equal(phase, 'draw');
+next(null); next(undefined, .5, false, 310);
+assert.equal(phase, 'idle');
+assert.equal(cancels, 1, 'tracking loss cancels a cut without striking');
+for (let i = 0; i < 43; i++) next(fist);
+assert.equal(resets, 1, 'one reset per held fist');
+next(neutral);
+for (let i = 0; i < 21; i++) next(fist);
+assert.equal(resets, 2, 'a new fist can reset again');
+next(neutral, .5, true);
+assert.equal(phase, 'aim', 'touch cast is still available');
+console.log('Hand gesture checks passed: stable palm, confirmed pinch, movement, release, tracking loss, fist latch and touch cast.');

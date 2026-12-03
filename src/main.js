@@ -20,6 +20,8 @@ import { createPage } from './page.js';
 import { Walker } from './player.js';
 import { Input } from './input.js';
 import { createTouchControls } from './touch.js';
+import { createHandCamera } from './hand-camera.js';
+import { createCleaveGestures } from './hand-gestures.js';
 import { createFx } from './fx.js';
 import { createFire } from './fire.js';
 import { createFlames } from './flames.js';
@@ -210,6 +212,7 @@ if (duel) document.getElementById('spells').hidden = true;
 // The one clock. Everything that moves is a function of it; `pace` is how fast it runs (1 as a rule).
 const clock = { pace: 1 };
 let casting = false;
+let handMode;
 let free = null;
 let shaking = 0;
 const blastAt = new THREE.Vector3(), behind = new THREE.Vector3(), anchor = new THREE.Vector3(), eyeAt = { position: new THREE.Vector3() };
@@ -275,6 +278,14 @@ function tick(dt) {
   air.uniforms.uNow.value += dt * pace - dt * back;
   const inp = input.read(dt);
   if (deaf) { inp.move.x = inp.move.y = 0; inp.look.x = inp.look.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.cast = null; inp.spell = 0; inp.zoom = 0; inp.duel = null; inp.view = false; }
+  if (!deaf && handMode?.camera.active) {
+    const gesture = handMode.gestures.read(performance.now(), inp.cast);
+    inp.cast = gesture.cast;
+    if (gesture.point) {
+      cleave.point(...gesture.point);
+      inp.look.x = inp.look.y = 0;
+    }
+  }
   if (inp.view && me) third = !third;
   duel?.shape(inp);
   if (inp.cast != null && spells) { if (inp.cast !== casting) { casting = inp.cast; if (casting) spells.press(); else spells.release(); } if (inp.spell) spells.select(spells.selected + inp.spell); }
@@ -547,6 +558,7 @@ if (!capture) {
         ...(duel ? [['Duel actions', 'Tap for lightning or hold for fire. Hold Ward or Frost. Tap Wall of stone or Explosion to cast.']] : [['Choose spell', 'Open the list and tap the spell you want']]),
         ...(!duel ? [['Cleave spell', 'Select Cleave, tap Cast to stop time; hold Cast and swipe the world, then release Cast to cut'],
         ['Cancel cut button', 'Cancel the current cut'],
+        ['Camera', 'Open palm to aim. Pinch, move, then release to cut. Hold a fist to reset.'],
         ['Reset button', 'Reset the meadow']] : []),
         ['Pause button', 'Open the menu; tap Resume to continue'],
         ['Settings menu', 'Adjust sound, music and swipe sensitivity'],
@@ -604,7 +616,11 @@ if (!capture) {
       else if (act === 'copy') net.invite().then((r) => { copied = r; menu.draw(); });
       else if (act === 'sandbox') { const u = new URL(location.href); u.searchParams.set('sandbox', ''); location.href = u.toString().replace('sandbox=', 'sandbox'); }
       else if (act === 'pick') pickRules(l.rules);
-      else if (act === 'select-spell') { spells.select(l.option); setPaused(false); }
+      else if (act === 'select-spell') {
+        if (SPELLS[l.option].key !== 'cleave') handMode?.camera.stop();
+        spells.select(l.option);
+        setPaused(false);
+      }
       else if (act === 'select-setting') { SET[settingChoice.key] = settingChoice.values[l.option][0]; settle(); menu.draw(); }
       else if (Object.hasOwn(settings, act)) { settingChoice = settings[act]; page('choice'); }
       else if (act === 'back') {
@@ -660,18 +676,49 @@ if (!capture) {
     }
     draw();
   };
-  addEventListener('blur', () => setPaused(true));
-  document.addEventListener('visibilitychange', () => { shown = !document.hidden; if (music) music.hidden = document.hidden; if (document.hidden) setPaused(true); else run(); });
+  const portrait = matchMedia('(orientation: portrait)');
+  const syncVisibility = () => {
+    shown = !portrait.matches && !document.hidden;
+    if (music) music.hidden = !shown;
+    if (!shown) { handMode?.camera.stop(); setPaused(true); }
+    run();
+  };
+  addEventListener('blur', () => { if (!handMode?.camera.starting) setPaused(true); });
+  portrait.addEventListener('change', syncVisibility);
+  document.addEventListener('visibilitychange', syncVisibility);
+  addEventListener('pagehide', () => handMode?.camera.stop());
   playerOptions.onOpen = () => { input.touch?.clear(); setPaused(true); };
   if (!testing) {
     begin.addEventListener('click', start);
+    if (spells && cleave) {
+      const gestures = createCleaveGestures({
+        phase: () => cleave.phase,
+        cancel: () => { spells.cancelCast(); casting = false; },
+        reset: resetMeadow,
+      });
+      const camera = createHandCamera({
+        onSample: gestures.sample,
+        onStop: () => { gestures.clear(); input.touch?.cameraActive(false); },
+        canTrack: () => begun && !paused && !deaf && shown,
+      });
+      handMode = { gestures, camera };
+    }
     createTouchControls(input, {
       state: () => ({ begun, paused, menu: Boolean(menu?.shown) }),
       pause: () => { if (net?.playing) page('pause'); else setPaused(true); },
       reset: resetMeadow,
       chooseSpell: () => { setPaused(true); page('spells'); },
-      cancel: () => { input.touch?.clear(); cleave?.cancel(); },
-      interrupt: () => { spells?.cancelCast(); casting = false; duel?.forget(); },
+      toggleCamera: handMode && (() => {
+        const camera = handMode.camera;
+        if (camera.active) { camera.stop(); return; }
+        input.touch.clear();
+        const cleaveIndex = SPELLS.findIndex(spell => spell.key === 'cleave');
+        if (spells.selected !== cleaveIndex) spells.select(cleaveIndex);
+        input.touch.cameraActive(true);
+        camera.start().finally(() => input.touch.cameraActive(camera.active));
+      }),
+      cancel: () => { handMode?.gestures.clear(); input.touch?.clear(); cleave?.cancel(); },
+      interrupt: () => { handMode?.gestures.clear(); spells?.cancelCast(); casting = false; duel?.forget(); },
       wake: () => { sound?.wake(); music?.wake(); },
       duel: Boolean(duel),
     });
@@ -683,6 +730,7 @@ if (!capture) {
   // (a duel: the cover goes, and there is the meadow with the menu over it)
   if (titleOn) { title.classList.add('gone'); setTimeout(() => { title.hidden = true; }, 1400); toTitle('main'); }
   if (testing) start();
+  syncVisibility();
   // (opened from a friend's link: straight into their room)
   net?.launched().then((code) => { if (code) net.join(code); });
 }

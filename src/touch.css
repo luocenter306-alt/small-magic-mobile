@@ -1,4 +1,27 @@
 body.touch { -webkit-user-select: none; user-select: none; }
+#rotate-screen { display: none; }
+@media (orientation: portrait) {
+  body.touch > :not(#rotate-screen):not(script) { visibility: hidden; }
+  #rotate-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    box-sizing: border-box;
+    padding: 32px;
+    background: #141020;
+    color: #fff1cf;
+    font: 16px/1.55 system-ui, sans-serif;
+    text-align: center;
+  }
+  #rotate-screen img { width: min(240px, 100%); height: auto; margin-bottom: 16px; }
+  #rotate-screen h1 { margin: 0; font: 600 25px/1.3 Georgia, serif; }
+  #rotate-screen p { margin: 0; color: #e1cfa9; }
+}
 #begin { color: #fff1c9; background: #161022e8; border: 1px solid #f1d9a4; border-radius: 12px; min-height: 48px; padding: 0 22px; font: inherit; cursor: pointer; }
 #touch-controls { position: fixed; inset: 0; z-index: 5; pointer-events: none; color: #f6ead0; font: 14px Georgia, serif; }
 #touch-controls button { pointer-events: auto; touch-action: none; color: #f6ead0; background: #150f29b8; border: 1px solid #f1d9a48c; border-radius: 14px; min-width: 48px; min-height: 46px; padding: 10px; font: inherit; }
@@ -31,4 +54,3 @@ body.touch #lobby[data-page="spells"] .list { display: grid; grid-template-colum
 body.touch #lobby[data-page="spells"] button { display: flex; align-items: center; gap: 8px; text-align: left; font-size: 16px; }
 body.touch #lobby[data-page="spells"] button img { width: 26px; height: 26px; object-fit: contain; }
 body.touch.menued #player-options:not(:has(#graphics-panel:not([hidden]))) { visibility: hidden; }
-@media (orientation: portrait) { .touch-top { top: max(92px, calc(env(safe-area-inset-top) + 80px)); } .touch-spells span { max-width: 115px; white-space: normal; text-align: center; } }
