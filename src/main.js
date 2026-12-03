@@ -43,7 +43,7 @@ import { createCleave } from './cleave.js';
 import { createGiant } from './giant.js';
 
 import { initTranslations } from './i18n.js';
-import { loadGraphics, nativePixelRatio, createFrameGate } from './graphics.js';
+import { loadGraphics, renderPixelRatio, createFrameGate } from './graphics.js';
 import { createPlayerOptions } from './options.js';
 initTranslations();
 let graphics = loadGraphics();
@@ -84,7 +84,8 @@ addEventListener('error', failed);
 addEventListener('unhandledrejection', failed);
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(capture ? 1 : nativePixelRatio(devicePixelRatio));
+const drawRatio = () => capture ? 1 : renderPixelRatio(devicePixelRatio, graphics.scale);
+renderer.setPixelRatio(drawRatio());
 renderer.setSize(innerWidth, innerHeight);
 renderer.autoClear = false;
 // A browser with its hardware acceleration off draws on the processor: a frame takes seconds, and loading minutes.
@@ -106,6 +107,8 @@ const fitting = [];
 let fitW = 0, fitH = 0;
 function fitView() {
   fitW = innerWidth; fitH = innerHeight;
+  const ratio = drawRatio();
+  if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
   const now = renderer.getSize(new THREE.Vector2());
   if (now.x !== innerWidth || now.y !== innerHeight) renderer.setSize(innerWidth, innerHeight);
   for (const fit of fitting) fit();
@@ -152,7 +155,6 @@ if (staff) {
 const input = new Input(renderer.domElement);
 const post = createPage(renderer, graphics);
 applyGraphics = () => {
-  renderer.setPixelRatio(capture ? 1 : nativePixelRatio(devicePixelRatio));
   renderer.shadowMap.enabled = Boolean(graphics.shadows);
   world.setGraphics(graphics);
   post.setGraphics(graphics);
@@ -266,7 +268,7 @@ function gustOn(dt, inp) {
   if (rode > 0 && hop.t <= 0) { walker.vel.x += hop.way[0] * D.carry; walker.vel.z += hop.way[1] * D.carry; if (hop.up > 0) walker.vel.y = 2; walker.hang = false; }
   hop.since = hop.t > 0 ? 0 : hop.since + dt;
 }
-function tick(dt) {
+function tick(dt, draw = true) {
   dt = Math.min(dt, 1 / 20);
   // (a blast all but stops time for the instant it lands)
   // (and the spell of time stops it, and winds it back)
@@ -356,6 +358,10 @@ function tick(dt) {
   sound?.update(dt, { blast, hole, twister, time, ruin, camera, fire, cast: duel ? duel.cast : spells?.cast, theirs: duel?.theirs, world, walker });
   // (the rim of the spell in hand fills as it is gathered, and stands full while it is poured or held open)
   if (spells) { const c = spells.cast; spellsBar.charge(time.phase !== 'idle' ? time.left : c.holding ? c.charge : blast.charge > 0 ? blast.charge : cleave?.charge > 0 ? cleave.charge : giant?.charge > 0 ? giant.charge : c.pour || hole.phase === 'open' || twister.phase === 'gather' || twister.phase === 'live' ? 1 : 0); }
+  if (draw) renderFrame();
+}
+
+function renderFrame() {
   // (the day goes dark red for a blast being gathered, and violet for a singularity)
   // (and the grey of a storm for a whirlwind)
   // (and the cold silver of stopped time, gold while it is wound back)
@@ -442,8 +448,16 @@ function run() {
   const going = shown && (begun || titled) && !paused && !capture;
   // (stopped with a menu over it, sound goes on: the menu has sounds of its own, and the world is turned down under it)
   if (sound && !capture) { if (going || (menuUp && shown)) sound.wake(); else sound.sleep(); }
-  const frameGate = createFrameGate();
-  renderer.setAnimationLoop(going ? () => { const now = performance.now(); if (!frameGate(now)) return; if (innerWidth !== fitW || innerHeight !== fitH) fitView(); tick((now - last) / 1000); last = now; } : null);
+  const updateGate = createFrameGate(60);
+  const renderGate = createFrameGate(graphics.fps);
+  renderer.setAnimationLoop(going ? (now) => {
+    if (innerWidth !== fitW || innerHeight !== fitH || renderer.getPixelRatio() !== drawRatio()) fitView();
+    if (updateGate(now)) {
+      tick(Math.max(0, now - last) / 1000, false);
+      last = now;
+    }
+    if (renderGate(now)) renderFrame();
+  } : null);
 }
 fitView();
 loaded = true;

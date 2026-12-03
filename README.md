@@ -55,21 +55,21 @@ Settings apply immediately and persist across visits. Opening graphics while pla
 
 | Setting | Low | Medium | High |
 | --- | --- | --- | --- |
-| Render scale | 100% native | 100% native | 100% native |
-| Frame-rate limit | 60 FPS | 60 FPS | 60 FPS |
+| Render scale | 75% | 100% | 100% |
+| Frame-rate limit | 30 FPS | 30 FPS | 30 FPS |
 | Grass / flower density | 20% | 50% | 100% |
 | Shadow map | Off | 1024 | 4096 |
 | MSAA | Off | 2× | 4× |
 | Sun rays | Off | On | On |
 | Bloom | Off | Off | On |
 
-Custom controls include grass and flower density from 0–100%, shadows off or 512/1024/2048/4096,
+Custom controls include 60%, 75% or 100% render scale, a 30 or 60 FPS limit, grass and flower density from 0–100%, shadows off or 512/1024/2048/4096,
 MSAA off/2×/4×, and separate sun-ray and bloom toggles. Touch devices start on Low; other devices start on High.
-**No adaptive resolution:** the game uses the browser's full device pixel ratio for every preset.
-60 FPS is the render limit, not a performance guarantee. Gameplay and destruction rules are preserved.
+Render scale applies to the 3D view. Interface controls stay at the browser's normal resolution.
+The frame limit applies to rendering. Gameplay updates use a separate schedule.
 
 Run `npm run test:options` to check language switching, custom settings persistence, vegetation density and
-60 FPS scheduling on simulated 30–240 Hz displays. Build and DOM checks do not replace a physical GPU playthrough.
+30 and 60 FPS scheduling on simulated 30–240 Hz displays. Build and DOM checks do not replace a physical GPU playthrough.
 
 ## Playing on a phone
 

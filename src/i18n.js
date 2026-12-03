@@ -69,9 +69,8 @@ export const ZH = {
   'Low': '低', 'Medium': '中', 'High': '高', 'Custom': '自定义', 'Grass density': '草地密度',
   'Flower density': '花朵密度', 'Shadow resolution': '阴影分辨率', 'Antialiasing': '抗锯齿',
   'Sun rays': '太阳光束', 'Bloom': '泛光', 'Off': '关闭', 'On': '开启',
-  'Render scale': '渲染比例', 'Frame-rate limit': '帧率上限', '100% (fixed)': '100%（固定）', '60 FPS (fixed)': '60 FPS（固定）',
-  'Fixed native resolution. No adaptive resolution. Settings apply immediately and are saved.': '固定原生分辨率，不使用自适应分辨率。设置立即生效并自动保存。',
-  'Lower visual detail may help your device approach 60 FPS; performance depends on hardware.': '降低画面细节有助于接近 60 FPS，实际帧率取决于设备性能。',
+  'Render scale': '渲染比例', 'Frame-rate limit': '帧率上限',
+  'Render scale affects the 3D scene. Controls stay sharp.': '渲染比例只影响 3D 场景，按钮和文字保持清晰。',
   'Reset graphics': '重置画面设置', 'Switch to Chinese': '切换到中文', 'Switch to English': '切换到英文',
 };
 let language;

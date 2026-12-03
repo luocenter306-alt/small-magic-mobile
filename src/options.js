@@ -8,16 +8,15 @@ export function createPlayerOptions(initial, apply) {
     <section id="graphics-panel" role="dialog" aria-labelledby="graphics-title" hidden>
       <div class="graphics-heading"><h2 id="graphics-title">Graphics settings</h2><button id="graphics-close" type="button">Close</button></div>
       <label>Preset<select id="graphics-preset"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="custom" disabled>Custom</option></select></label>
-      <div class="fixed-setting"><span>Render scale</span><strong>100% (fixed)</strong></div>
-      <div class="fixed-setting"><span>Frame-rate limit</span><strong>60 FPS (fixed)</strong></div>
-      <p>Fixed native resolution. No adaptive resolution. Settings apply immediately and are saved.</p>
+      <label>Render scale<select id="graphics-scale"><option value="60">60%</option><option value="75">75%</option><option value="100">100%</option></select></label>
+      <label>Frame-rate limit<select id="graphics-fps"><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
+      <p>Render scale affects the 3D scene. Controls stay sharp.</p>
       <label>Grass density<span><input id="graphics-grass" type="range" min="0" max="100" step="5"><output for="graphics-grass"></output></span></label>
       <label>Flower density<span><input id="graphics-flowers" type="range" min="0" max="100" step="5"><output for="graphics-flowers"></output></span></label>
       <label>Shadow resolution<select id="graphics-shadows"><option value="0">Off</option><option value="512">512</option><option value="1024">1024</option><option value="2048">2048</option><option value="4096">4096</option></select></label>
       <label>Antialiasing<select id="graphics-samples"><option value="0">Off</option><option value="2">2× MSAA</option><option value="4">4× MSAA</option></select></label>
       <label>Sun rays<input id="graphics-rays" type="checkbox"></label>
       <label>Bloom<input id="graphics-bloom" type="checkbox"></label>
-      <p>Lower visual detail may help your device approach 60 FPS; performance depends on hardware.</p>
       <button id="graphics-reset" type="button">Reset graphics</button>
     </section>`;
   document.body.append(root);
@@ -27,7 +26,7 @@ export function createPlayerOptions(initial, apply) {
     root.querySelector('#graphics-preset').value = presetName(config);
     for (const key of Object.keys(config)) {
       const control = root.querySelector(`#graphics-${key}`);
-      if (control.type === 'checkbox') control.checked = config[key]; else control.value = config[key];
+      if (control.type === 'checkbox') control.checked = config[key]; else control.value = String(config[key]);
       const output = root.querySelector(`output[for="graphics-${key}"]`); if (output) output.textContent = `${config[key]}%`;
     }
   };
