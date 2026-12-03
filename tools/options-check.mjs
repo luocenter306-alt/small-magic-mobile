@@ -4,7 +4,7 @@ import { Window } from 'happy-dom';
 const window = new Window({ url: 'http://localhost/' });
 for (const key of ['document', 'navigator', 'localStorage', 'MutationObserver']) Object.defineProperty(globalThis, key, { configurable: true, value: window[key] });
 globalThis.matchMedia = window.matchMedia.bind(window);
-const { initTranslations, setLanguage, getLanguage, t } = await import('../src/i18n.js');
+const { initTranslations, setLanguage, getLanguage } = await import('../src/i18n.js');
 const graphics = await import('../src/graphics.js');
 // Use a source loader that strips only the stylesheet and resolves the real modules by file URL.
 let source = readFileSync(new URL('../src/options.js', import.meta.url), 'utf8').replace("import './options.css';", '');
@@ -17,41 +17,37 @@ let applied = null, opens = 0;
 const api = createPlayerOptions(graphics.PRESETS.high, (config) => { applied = config; }); api.onOpen = () => opens++;
 const settle = async () => { await new Promise(resolve => setTimeout(resolve, 0)); };
 const el = (id) => document.getElementById(id);
-const change = (id, value, event = 'input') => { el(id).value = value; el(id).dispatchEvent(new window.Event(event, { bubbles: true })); };
+const buttons = [...el('graphics-panel').querySelectorAll('[data-preset]')];
 el('language-switch').click(); await settle();
 assert.equal(getLanguage(), 'zh'); assert.equal(document.documentElement.lang, 'zh-CN');
 assert.equal(el('spell').textContent, '火焰'); assert.equal(el('pause').textContent, '已暂停');
 assert.equal(el('graphics-open').textContent, '画面'); assert.equal(el('language-switch').textContent, 'English');
-assert.equal(el('graphics-grass').labels[0].firstChild.textContent, '草地密度');
-assert.equal(el('graphics-fps').labels[0].firstChild.textContent, '帧率上限');
+assert.deepEqual(buttons.map(button => button.textContent), ['低', '中', '高']);
+assert.equal(el('fullscreen-toggle').textContent, '全屏');
 el('spell').textContent = 'Cleave'; await settle(); assert.equal(el('spell').textContent, '斩击');
 el('language-switch').click(); await settle(); assert.equal(el('spell').textContent, 'Cleave');
-assert.equal(el('graphics-open').textContent, 'Graphics'); assert.equal(t('Fire'), 'Fire');
+assert.equal(el('graphics-open').textContent, 'Graphics');
+assert.deepEqual(buttons.map(button => button.textContent), ['Low', 'Medium', 'High']);
+assert.equal(el('graphics-panel').querySelectorAll('select, input').length, 0);
 el('graphics-open').click(); assert.equal(opens, 1); assert(!el('graphics-panel').hidden);
-el('graphics-close').click(); assert(el('graphics-panel').hidden);
-for (const preset of ['low', 'medium', 'high']) {
-  change('graphics-preset', preset, 'change');
-  assert.deepEqual(applied, graphics.PRESETS[preset]);
-  assert.equal(el('graphics-scale').value, String(applied.scale));
-  assert.equal(el('graphics-fps').value, '30');
+for (const button of buttons) {
+  button.click();
+  const preset = button.dataset.preset;
+  assert.equal(applied, graphics.PRESETS[preset]);
+  assert.equal(applied.fps, 30);
+  assert.equal(graphics.loadGraphics(), applied, 'preset persists');
+  assert.deepEqual(buttons.filter(b => b.getAttribute('aria-pressed') === 'true'), [button]);
 }
-change('graphics-preset', 'low', 'change');
-assert.equal(graphics.renderPixelRatio(3, applied.scale), 2.25);
-change('graphics-scale', '60');
-change('graphics-fps', '60');
-assert.equal(graphics.loadGraphics().scale, 60, 'render scale persists');
-assert.equal(graphics.loadGraphics().fps, 60, 'frame-rate limit persists');
-change('graphics-grass', '35'); assert.equal(applied.grass, 35); assert.equal(el('graphics-preset').value, 'custom');
-assert.equal(graphics.loadGraphics().grass, 35, 'custom settings persist');
-const sanitized = graphics.sanitizeGraphics({ grass: -50, flowers: 900, shadows: 123, samples: 16, rays: 'yes', scale: 5, fps: 120 });
-assert.equal(sanitized.grass, 0); assert.equal(sanitized.flowers, 100); assert.equal(sanitized.fps, 30);
-assert.equal(sanitized.scale, graphics.PRESETS[graphics.DEFAULT_PRESET].scale);
+el('graphics-close').click(); assert(el('graphics-panel').hidden);
+assert.equal(graphics.renderPixelRatio(3, graphics.PRESETS.low.scale), 2.25);
 for (const preset of Object.values(graphics.PRESETS)) {
-  const { scale, fps, ...legacy } = preset;
-  localStorage.setItem('small-magic.graphics', JSON.stringify(legacy));
+  localStorage.setItem('small-magic.graphics', JSON.stringify({ ...preset, scale: 60, fps: 60 }));
   assert.deepEqual(graphics.loadGraphics(), preset, 'saved presets inherit the new defaults');
 }
-localStorage.setItem('small-magic.graphics', 'null'); assert.doesNotThrow(() => graphics.loadGraphics());
+for (const legacy of ['null', 'broken-json', '{"grass":35}']) {
+  localStorage.setItem('small-magic.graphics', legacy);
+  assert.equal(graphics.loadGraphics(), graphics.PRESETS[graphics.DEFAULT_PRESET]);
+}
 const mesh = (count) => ({ geometry: { isInstancedBufferGeometry: true, instanceCount: count, getAttribute: () => ({ count }) } });
 const grass1=mesh(300000), grass2=mesh(420000), stem=mesh(110000), flower=mesh(110000);
 const layers = [[grass1], [grass2], [stem,flower]].map(list => ({ traverse: (fn) => list.forEach(fn) }));
@@ -66,4 +62,4 @@ for (const cap of [30, 60]) {
   }
 }
 stop(); await window.happyDOM.close();
-console.log('Options checks passed: translations, preset migration, saved render scale and FPS, vegetation counts, and both render limits at 30–240 Hz.');
+console.log('Options checks passed: three translated presets, selection and persistence, saved preset migration, vegetation counts, and frame scheduling.');

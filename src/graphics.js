@@ -5,28 +5,20 @@ export const PRESETS = {
   high: { scale: 100, fps: 30, grass: 100, flowers: 100, shadows: 4096, samples: 4, rays: true, bloom: true },
 };
 export const DEFAULT_PRESET = navigator.maxTouchPoints > 0 || globalThis.matchMedia?.('(pointer: coarse)').matches ? 'low' : 'high';
-const legacyFields = ['grass', 'flowers', 'shadows', 'samples', 'rays', 'bloom'];
-export function sanitizeGraphics(value = {}) {
-  const base = PRESETS[DEFAULT_PRESET];
-  // Existing saved presets inherit their new scale. Other settings carry forward as saved.
-  const legacyPreset = Object.values(PRESETS).find(p => legacyFields.every(key => p[key] === value[key]));
-  const number = (key) => Number.isFinite(Number(value[key])) ? Math.round(Math.min(100, Math.max(0, Number(value[key])))) : base[key];
-  const choice = (key, choices) => choices.includes(value[key]) ? value[key] : base[key];
-  return {
-    scale: [60, 75, 100].includes(value.scale) ? value.scale : (legacyPreset ?? base).scale,
-    fps: choice('fps', [30, 60]),
-    grass: number('grass'), flowers: number('flowers'),
-    shadows: choice('shadows', [0, 512, 1024, 2048, 4096]), samples: choice('samples', [0, 2, 4]),
-    rays: typeof value.rays === 'boolean' ? value.rays : base.rays,
-    bloom: typeof value.bloom === 'boolean' ? value.bloom : base.bloom,
-  };
+const detailFields = ['grass', 'flowers', 'shadows', 'samples', 'rays', 'bloom'];
+export function presetName(value) {
+  if (typeof value === 'string' && Object.hasOwn(PRESETS, value)) return value;
+  // Older presets were saved as an object. Keep the prior level when its scene details match.
+  if (value && typeof value === 'object') {
+    return Object.keys(PRESETS).find(key => detailFields.every(field => value[field] === PRESETS[key][field])) ?? DEFAULT_PRESET;
+  }
+  return DEFAULT_PRESET;
 }
 export function loadGraphics() {
-  try { return sanitizeGraphics(JSON.parse(localStorage.getItem('small-magic.graphics') ?? '{}') ?? {}); }
-  catch { return sanitizeGraphics(); }
+  try { return PRESETS[presetName(JSON.parse(localStorage.getItem('small-magic.graphics')))]; }
+  catch { return PRESETS[DEFAULT_PRESET]; }
 }
-export function saveGraphics(value) { try { localStorage.setItem('small-magic.graphics', JSON.stringify(sanitizeGraphics(value))); } catch {} }
-export function presetName(value) { return Object.keys(PRESETS).find((key) => Object.keys(PRESETS[key]).every((field) => value[field] === PRESETS[key][field])) ?? 'custom'; }
+export function saveGraphics(value) { try { localStorage.setItem('small-magic.graphics', JSON.stringify(presetName(value))); } catch {} }
 export function renderPixelRatio(ratio, scale) {
   const native = Number.isFinite(Number(ratio)) && Number(ratio) > 0 ? Number(ratio) : 1;
   return native * (scale / 100);

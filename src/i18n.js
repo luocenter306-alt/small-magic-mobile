@@ -65,13 +65,9 @@ export const ZH = {
   'Sound on or off': '开关声音', 'Hide the line of controls': '隐藏操作提示', 'Leave to the title': '返回标题',
   'Leave the duel': '退出对战', 'a meadow, and eight spells': '魔法草地与九种法术', 'a duel of wizards': '巫师对决',
   'Arrows move · Enter chooses · Esc goes back': '方向键选择 · 回车确认 · Esc 返回',
-  'Graphics': '画面', 'Graphics settings': '画面设置', 'Close': '关闭', 'Preset': '预设',
-  'Low': '低', 'Medium': '中', 'High': '高', 'Custom': '自定义', 'Grass density': '草地密度',
-  'Flower density': '花朵密度', 'Shadow resolution': '阴影分辨率', 'Antialiasing': '抗锯齿',
-  'Sun rays': '太阳光束', 'Bloom': '泛光', 'Off': '关闭', 'On': '开启',
-  'Render scale': '渲染比例', 'Frame-rate limit': '帧率上限',
-  'Render scale affects the 3D scene. Controls stay sharp.': '渲染比例只影响 3D 场景，按钮和文字保持清晰。',
-  'Reset graphics': '重置画面设置', 'Switch to Chinese': '切换到中文', 'Switch to English': '切换到英文',
+  'Graphics': '画面', 'Graphics settings': '画面设置', 'Close': '关闭',
+  'Low': '低', 'Medium': '中', 'High': '高', 'Off': '关闭', 'On': '开启',
+  'Switch to Chinese': '切换到中文', 'Switch to English': '切换到英文',
 };
 let language;
 try { language = localStorage.getItem('small-magic.language'); } catch {}

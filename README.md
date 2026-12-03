@@ -50,8 +50,7 @@ This permission applies to this MIT release and these changes, not later Patch-l
 Use the **中文 / English** button to switch language during loading or play. The interface, spell names,
 controls, loading messages, help and graphics settings support Simplified Chinese and English. Your choice is saved.
 
-Open **Graphics / 画面** for Low, Medium and High presets or individual controls. Changing a detail creates a Custom preset.
-Settings apply immediately and persist across visits. Opening graphics while playing pauses the game.
+Tap **Graphics / 画面** to choose Low, Medium or High. The selection applies immediately and persists across visits. Opening graphics while playing pauses the game. Tap **Fullscreen** in the toolbar to hide the browser bar on supported browsers.
 
 | Setting | Low | Medium | High |
 | --- | --- | --- | --- |
@@ -63,13 +62,12 @@ Settings apply immediately and persist across visits. Opening graphics while pla
 | Sun rays | Off | On | On |
 | Bloom | Off | Off | On |
 
-Custom controls include 60%, 75% or 100% render scale, a 30 or 60 FPS limit, grass and flower density from 0–100%, shadows off or 512/1024/2048/4096,
-MSAA off/2×/4×, and separate sun-ray and bloom toggles. Touch devices start on Low; other devices start on High.
+Touch devices start on Low. Other devices start on High.
 Render scale applies to the 3D view. Interface controls stay at the browser's normal resolution.
 The frame limit applies to rendering. Gameplay updates use a separate schedule.
 
-Run `npm run test:options` to check language switching, custom settings persistence, vegetation density and
-30 and 60 FPS scheduling on simulated 30–240 Hz displays. Build and DOM checks do not replace a physical GPU playthrough.
+Run `npm run test:options` to check language switching, preset persistence, vegetation density and
+frame scheduling on simulated 30–240 Hz displays. Build and DOM checks do not replace a physical GPU playthrough.
 
 ## Playing on a phone
 

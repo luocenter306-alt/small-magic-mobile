@@ -52,7 +52,7 @@ const playerOptions = createPlayerOptions(graphics, (next) => { graphics = next;
 const q = new URLSearchParams(location.search);
 const capture = q.has('capture'), testing = q.has('patch-test');
 // ?dev: what is there for making the game, kept from players: the rule sets (a Rules page, the keys 5 to 0 and their name
-// under the round), the rival calmed or stilled with T, and Settings' menu sounds and looking about.
+// under the round), and the sandbox's diagnostic tools.
 const dev = q.has('dev');
 if (dev) document.body.classList.add('dev');
 // A duel, unless the sandbox is asked for: no buildings to break, and the duel's own spells in place of the sandbox's.
@@ -504,19 +504,19 @@ if (!capture) {
   const WHY = { left: 'Your rival left', lost: 'The connection was lost', room_full: 'That duel is full', room_not_found: 'That duel is over', room_needs_update: 'Reload the page to play' };
   let copied = null;
   // (what is kept from one visit to the next)
-  const SET = { sound: true, music: true, piece: 'achaidh', menu: 'paper', behind: true, look: 2 };
-  const MENUS = [['paper', 'paper'], ['clicks', 'soft clicks'], ['balafon', 'a balafon'], ['off', 'none']];
-  try { Object.assign(SET, JSON.parse(localStorage.getItem('small-magic.settings') ?? '{}')); } catch { /* nothing kept */ }
+  const SET = { sound: true, music: true, behind: true, look: 2 };
+  try {
+    const saved = JSON.parse(localStorage.getItem('small-magic.settings') ?? '{}');
+    for (const key of Object.keys(SET)) if (saved?.[key] !== undefined) SET[key] = saved[key];
+  } catch { /* nothing kept */ }
   const LOOK = [0.6, 0.8, 1, 1.3, 1.7], LOOKS = ['slow', 'gentle', 'as made', 'quick', 'fast'], look0 = input.sensitivity;
   const settle = () => {
     if (sound) sound.quiet = !SET.sound;
-    if (music) { music.quiet = !SET.sound; music.off = !SET.music; music.piece = SET.piece; }
+    if (music) { music.quiet = !SET.sound; music.off = !SET.music; }
     third = Boolean(SET.behind) && Boolean(me) && !q.has('first');
     input.sensitivity = look0 * (LOOK[SET.look] ?? 1);
     try { localStorage.setItem('small-magic.settings', JSON.stringify(SET)); } catch { /* nowhere to keep it */ }
   };
-  // (what only ?dev can change is as made for everyone else, whatever was kept from a visit with ?dev)
-  if (!dev) SET.menu = 'paper';
   const music = !testing && !q.has('nosound') && !q.has('nomusic') ? createMusic() : null;
   if (music) addEventListener('click', () => music.wake(), { capture: true });
   lab.music = music;
@@ -524,14 +524,11 @@ if (!capture) {
   const BACK = { do: 'back', text: 'Back' };
   const key = (k, what) => `<i>${k}</i><span>${what}</span>`;
   let settingChoice;
-  let fullscreenUnavailable = false;
   const settings = {
     sound: { key: 'sound', title: 'Sound', values: [[true, 'On'], [false, 'Off']] },
     music: { key: 'music', title: 'Music', values: [[true, 'On'], [false, 'Off']] },
     view: { key: 'behind', title: 'View', values: [[false, 'through his eyes'], [true, 'from behind him']] },
     look: { key: 'look', title: 'Swipe sensitivity', values: LOOKS.map((label, index) => [index, label]) },
-    menus: { key: 'menu', title: 'Menu sounds', values: MENUS },
-    piece: { key: 'piece', title: 'Piece', values: (music?.pieces ?? []).map(({ id, name }) => [id, name]) },
   };
   const pages = {
     spells: () => ({
@@ -584,9 +581,7 @@ if (!capture) {
       title: 'Settings',
       lines: [
         { do: 'sound', text: 'Sound', value: SET.sound ? 'on' : 'off' },
-        dev && { do: 'menus', text: 'Menu sounds', value: MENUS.find(([k]) => k === SET.menu)?.[1] ?? 'paper', off: !SET.sound },
         music && { do: 'music', text: 'Music', value: SET.music ? 'on' : 'off' },
-        music && !begun && { do: 'piece', text: 'Piece', value: music.pieces.find((p) => p.id === SET.piece)?.name ?? '', off: !SET.music || !SET.sound },
         me && { do: 'view', text: 'View', value: SET.behind ? 'from behind him' : 'through his eyes' },
         { do: 'look', text: 'Swipe sensitivity', value: LOOKS[SET.look] ?? 'as made' },
         BACK,
@@ -594,10 +589,8 @@ if (!capture) {
     }),
     pause: () => ({
       title: net?.playing ? '' : 'Paused',
-      text: fullscreenUnavailable ? '<p class="fullscreen-notice" role="status">Fullscreen is unavailable here. Try opening the game in your browser.</p>' : '',
       lines: [
         { do: 'resume', text: 'Resume' },
-        { do: 'fullscreen', text: document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen' },
         { do: 'controls', text: 'Controls' },
         { do: 'settings', text: 'Settings' },
         { do: 'leave', text: net?.playing ? 'Leave the duel' : 'Leave to the title' },
@@ -626,19 +619,10 @@ if (!capture) {
   };
   const menu = !testing ? createMenu({
     root: lobby, name: '<span class="logo" role="img" aria-label="Small Magic"></span>', under: duel ? 'a duel of wizards' : 'a meadow, and eight spells', pages,
-    hear: (what, l) => { if (l?.do !== 'menus') sound?.cue('menu', { set: SET.menu, what: what === 'choose' && ['practise', 'friend', 'quick', 'sandbox'].includes(l?.do) ? 'start' : what }); },
+    hear: (what, l) => { sound?.cue('menu', { set: 'paper', what: what === 'choose' && ['practise', 'friend', 'quick', 'sandbox'].includes(l?.do) ? 'start' : what }); },
     act: (l) => {
       const act = l.do;
       if (act === 'resume') { if (net?.playing) shut(); else setPaused(false); return; }
-      if (act === 'fullscreen') {
-        fullscreenUnavailable = false;
-        const result = document.fullscreenElement
-          ? document.exitFullscreen()
-          : document.fullscreenEnabled && document.documentElement.requestFullscreen?.();
-        if (!result) { fullscreenUnavailable = true; menu.draw(); return; }
-        result.catch(() => { fullscreenUnavailable = true; }).finally(() => menu.draw());
-        return;
-      }
       if (act === 'leave') return leave();
       if (act === 'practise') start();
       else if (act === 'friend') { copied = null; net.friend(); }
@@ -663,10 +647,6 @@ if (!capture) {
       else if (pages[act]) page(act);
     },
   }) : null;
-  document.addEventListener('fullscreenchange', () => {
-    fullscreenUnavailable = false;
-    if (menu?.page === 'pause') menu.draw();
-  });
   // (what the menu shows follows what is going on with the other player)
   const draw = () => {
     if (!menu || !titled) return;
