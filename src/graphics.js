@@ -41,3 +41,28 @@ export function setVegetationCounts(layers, config, capacity = 100) {
     mesh.geometry.instanceCount = Math.min(base, Math.round(base * (i < 2 ? config.grass : config.flowers) / capacity));
   }));
 }
+
+// Measure presented frames, independent of simulation ticks. Drop quickly under
+// sustained load and require several healthy windows before increasing resolution.
+export function adaptiveResolution(target, initial = 1) {
+  let level = Math.round(initial * 10), start, previous, frames = 0, healthy = 0;
+  return now => {
+    if (start === undefined || now - previous > 2000 || now < previous) {
+      start = previous = now;
+      frames = healthy = 0;
+      return level / 10;
+    }
+    previous = now;
+    frames++;
+    const elapsed = now - start;
+    if (elapsed >= 1500) {
+      const ratio = frames * 1000 / elapsed / target;
+      if (ratio < .83) level = Math.max(6, level - (ratio < .58 ? 2 : 1));
+      healthy = ratio >= .95 ? healthy + 1 : 0;
+      if (healthy >= 4) { level = Math.min(10, level + 1); healthy = 0; }
+      start = now;
+      frames = 0;
+    }
+    return level / 10;
+  };
+}

@@ -102,10 +102,11 @@ export function createHandCamera({ onSample, onStop, canTrack, isCut, charging }
       });
       // Start the download alongside permission, while keeping getUserMedia on the tap.
       const progress = ({ loaded, total, attempt }) => {
-        if (active !== session || !session.preview) return;
+        if (active !== session) return;
+        meter.hidden = false; meter.value = loaded / total;
+        if (!session.preview) return;
         deadline(session, 50000, 'Tracking download timed out. Check your connection and retry.');
         const zh = getLanguage() === 'zh';
-        meter.hidden = false; meter.value = loaded / total;
         const label = attempt ? (zh ? '重试' : 'Retry') : (zh ? '手势模型' : 'Hand model');
         show(label + ' ' + Math.floor(100 * loaded / total) + '% · ' + (loaded / 1048576).toFixed(1) + '/' + (total / 1048576).toFixed(1) + ' MB');
       };

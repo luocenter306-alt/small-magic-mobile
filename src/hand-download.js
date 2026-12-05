@@ -44,11 +44,11 @@ async function part(cache, hash, size, progress, signal) {
     const abort = () => controller.abort();
     signal.addEventListener('abort', abort);
     let timer;
-    const reset = () => { clearTimeout(timer); timer = setTimeout(abort, 12000); };
+    const reset = () => { clearTimeout(timer); timer = setTimeout(abort, attempt === 0 ? 6500 : 12000); };
     reset();
     try {
       progress(0, attempt);
-      const response = await fetch(url + (attempt ? '?retry=' + Date.now() : ''), { signal: controller.signal });
+      const response = await fetch(url + (attempt ? '?retry=' + Date.now() : ''), { signal: controller.signal, priority: 'high' });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       let bytes;
       if (response.body?.getReader) {

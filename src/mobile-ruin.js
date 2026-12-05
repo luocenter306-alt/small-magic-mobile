@@ -13,6 +13,9 @@ export function createMobileRuin(world, scene) {
   const colors = { stone:0xbcb19c, tile:0xba5935, plaster:0xefe2c9, timber:0x684830, brick:0xa25844 };
   const matrix = new T.Matrix4(), unit = new T.Box3(new T.Vector3(-.5,-.5,-.5),new T.Vector3(.5,.5,.5));
   const pos = new Float32Array(pieces.length*3), rot = new Float32Array(pieces.length*4);
+  // Rotate through the moving set without deleting debris or losing rewind data.
+  const budget = 240;
+  let clock = 0, stepped = 0;
   const moving = new Set(), detached = new Set(), held = new Set(), breaks = [];
   const bodies = pieces.map((p,i) => {
     const [x,y,z,w] = p.rot;
@@ -35,7 +38,7 @@ export function createMobileRuin(world, scene) {
     b.p.toArray(pos,b.i*3); b.q.toArray(rot,b.i*4);
   }
   function reset() {
-    moving.clear(); detached.clear(); held.clear(); breaks.length=0;
+    stepped=0; moving.clear(); detached.clear(); held.clear(); breaks.length=0;
     for(const b of bodies) { b.p.copy(b.home); b.q.copy(b.initial); b.v.setScalar(0); draw(b); }
     mesh.instanceMatrix.needsUpdate=true;
   }
@@ -50,6 +53,7 @@ export function createMobileRuin(world, scene) {
   const original=supported();
   function free(b) {
     if(!detached.has(b)) { detached.add(b); breaks.push(b.i); }
+    if (!moving.has(b)) b.lastStep = clock;
     moving.add(b);
   }
   function affect(hit, impulse) {
@@ -71,14 +75,24 @@ export function createMobileRuin(world, scene) {
   const memory={pos,rot,count:bodies.length,breaks,trees:()=>[],replay:false,
     restore(vel,_spin,kept) {
       breaks.splice(kept); detached.clear(); moving.clear(); held.clear(); replay();
-      for(const i of breaks) { const b=bodies[i]; detached.add(b); moving.add(b); b.v.fromArray(vel,i*3); }
+      for(const i of breaks) { const b=bodies[i]; detached.add(b); free(b); b.v.fromArray(vel,i*3); }
     }};
   return {
-    mode:'mobile',memory,reset,get broken(){return detached.size;},get fallen(){return detached.size;},get held(){return held.size;},
-    update(dt) {
+    mode:'mobile',memory,reset,get stepped(){return stepped;},get moving(){return moving.size;},get broken(){return detached.size;},get fallen(){return detached.size;},get held(){return held.size;},
+    update(elapsed) {
+      stepped=0;
       if(memory.replay) return replay();
-      if(!moving.size || dt<=0) return;
-      for(const b of moving) {
+      if(!moving.size || elapsed<=0) return;
+      clock+=elapsed;
+      const limit=Math.min(budget,moving.size);
+      const queue=moving.values();
+      while(stepped<limit) {
+        const b=queue.next().value;
+        moving.delete(b);
+        moving.add(b);
+        stepped++;
+        const dt=Math.min(.25,clock-b.lastStep);
+        b.lastStep=clock;
         b.v.y-=18*dt;
         b.p.addScaledVector(b.v,dt);
         b.q.multiply(spin.setFromAxisAngle(axis,b.spin*dt)).normalize();

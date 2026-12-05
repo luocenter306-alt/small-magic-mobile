@@ -9,7 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Small Magic</title>
     <link rel="icon" href="data:," />
-    <link rel="preload" as="image" href="ui/loading.webp">
+    <link rel="preload" as="image" fetchpriority="low" href="ui/loading.webp">
     <style>
       html, body { margin: 0; height: 100%; background: #0d0919; overflow: hidden; }
       #view, #view canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
@@ -178,19 +178,38 @@
         const detail = document.getElementById('boot-detail');
         let active = true;
         const light = location.pathname.endsWith('/light.html');
-        let switching = false;
-        const retryLight = () => {
-          if (switching) return;
-          switching = true;
-          // A cancelled fetch can reject during navigation. Do not redirect twice.
-
+        let background = false, waiting = true, failed = false, step = 1, percent = 0;
+        const badge = document.createElement('div');
+        badge.id = 'background-download';
+        badge.hidden = true;
+        badge.setAttribute('data-no-translate','');
+        badge.style.cssText = 'position:fixed;top:max(4px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:35;background:#181323d9;color:#ffebbb;border-radius:12px;padding:4px 10px;font:12px system-ui;pointer-events:none';
+        document.body.append(badge);
+        function backgroundStatus(text, finished = false) {
+          badge.hidden = false;
+          badge.textContent = text;
+          if (finished) setTimeout(() => { badge.hidden = true; }, 6000);
+        }
+        function openLight() {
           const url = new URL('light.html', location.href);
           url.search = location.search;
           url.searchParams.set('safe', Date.now());
           url.hash = location.hash;
           location.replace(url);
-        };
-        let waiting = true, step = 1;
+        }
+        function retryLight() {
+          // Once graphics initialization has begun, navigate to release its GPU resources.
+          if (light || !waiting || failed || background || !window.lightRuntime) return openLight();
+          background = true;
+          help.hidden = true;
+          loading.textContent = zh ? '正在启动轻量版' : 'Starting light mode';
+          backgroundStatus((zh ? '普通版下载 ' : 'Full download ') + percent + '%');
+          const script = document.createElement('script');
+          script.src = window.lightRuntime;
+          script.onerror = openLight;
+          document.head.append(script);
+          setTimeout(() => { if (active && !failed) show(zh ? '轻量版仍在启动，可重新打开' : 'Still starting. Reopen light mode if needed.'); }, 30000);
+        }
         const meter = document.getElementById('boot-meter');
         const clock = document.getElementById('boot-clock');
         const started = Date.now();
@@ -202,10 +221,10 @@
         function advance(n) { step = Math.max(step,n); paint(); }
         paint();
         const pulse = setInterval(paint, 500);
-        const downloadTimer = light ? null : setTimeout(() => {
-          if (!active) return;
-          loading.textContent = zh ? '启动超时，正在切换轻量版' : 'Switching to light mode';
-          retryLight();
+        const downloadTimer = setTimeout(() => {
+          if (!active || !help.hidden) return;
+          show(light ? (zh ? '仍在加载，可继续等待或重试' : 'Still loading. Wait or retry.')
+            : (zh ? '已等待 30 秒，可继续等待或手动切换轻量版' : 'Still loading after 30 seconds. Wait or switch to light mode.'));
         }, 30000);
         const stage = (cn, en) => {
           waiting = false;
@@ -214,45 +233,46 @@
         };
         loading.textContent = light
           ? (zh ? '正在载入内置游戏 · 轻量版' : 'Opening built-in game · Light mode')
-          : (zh ? '正在下载游戏，30 秒未就绪将切换轻量版' : 'Loading game. Switching to light mode after 30 seconds.');
+          : (zh ? '正在下载游戏，30 秒后可手动切换轻量版' : 'Loading game. Light mode available after 30 seconds.');
         const show = message => {
-          detail.textContent = (loading.isConnected ? loading.textContent + ' · ' : '') + message;
+          detail.textContent = message;
           help.hidden = false;
         };
-        const timer = setTimeout(() => {
-          if (active && help.hidden) show(zh ? '加载较慢，可以继续等待或轻量重试' : 'Still loading. Wait or retry in light mode.');
-        }, light ? 30000 : 31000);
         const fail = error => {
           if (!active) return;
+          failed = true;
           console.error(error);
           show(String(error && error.message || error).slice(0, 220));
         };
         window.bootStatus = { stage, advance, fail,
           download(received, total) {
             const fraction = Math.min(1, received / total);
+            percent = Math.floor(fraction * 100);
+            if (background) return backgroundStatus((zh ? '普通版下载 ' : 'Full download ') + percent + '%');
             loading.textContent = (zh ? '下载游戏 ' : 'Downloading ') + Math.floor(fraction * 100) + '%';
             meter.style.setProperty('--step', (3 + fraction * 24) + '%');
           },
+          downloaded() {
+            waiting = false;
+            if (!background) return true;
+            backgroundStatus(zh ? '普通版下载完成 · 继续轻量版' : 'Downloaded · Staying in light mode', true);
+            return false;
+          },
           downloadFailed(error) {
-            if (active && waiting && !light) retryLight();
+            if (background) backgroundStatus(zh ? '普通版下载中断 · 轻量版可继续' : 'Download interrupted · Light mode stays available', true);
             else fail(error);
           },
           done() {
-          active = false;
-          clearTimeout(downloadTimer);
-          clearInterval(pulse);
-          meter.hidden = true;
-          clearTimeout(timer);
-          help.hidden = true;
-        }};
+            active = false;
+            clearTimeout(downloadTimer);
+            clearInterval(pulse);
+            meter.hidden = true;
+            help.hidden = true;
+          }
+        };
         addEventListener('error', e => {
           if (!active) return;
           if (e.target && e.target.tagName === 'SCRIPT' && e.target.src) {
-            if (!light && waiting) {
-              clearTimeout(downloadTimer);
-              retryLight();
-              return;
-            }
             fail(zh ? '游戏文件下载失败，请检查网络后重试' : 'Game download failed. Check your connection and retry.');
           } else if (e.message) fail(e.message);
         }, true);
@@ -260,8 +280,8 @@
         document.addEventListener('webglcontextlost', () => {
           show(zh ? '图形渲染中断，请轻量重试' : 'Graphics interrupted. Retry in light mode.');
         }, true);
-        retry.textContent = zh ? '轻量重试（保留建筑破坏）' : 'Retry in light mode';
-        retry.onclick = () => { switching = false; retryLight(); };
+        retry.textContent = light ? (zh ? '重新加载轻量版' : 'Reload light mode') : (zh ? '手动切换轻量版' : 'Switch to light mode');
+        retry.onclick = retryLight;
       })();
     </script>
     <script type="module" src="/src/main.js"></script>

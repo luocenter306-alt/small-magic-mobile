@@ -1,5 +1,7 @@
+import { loadGame } from './tools/game-loader.mjs';
 // Builds the block's demo into dist/ (index.html at the top) with the files it loads and their licences:
 // `npm install`, then `npm run build`.
+import { createHash } from 'node:crypto';
 import { build } from 'vite';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -40,25 +42,13 @@ if (!entry.test(html)) throw Error('Game entry missing');
 // build size (HTTP Content-Length can instead describe the compressed transfer).
 const src = html.match(entry)[0].match(/src="([^"]+)"/)[1];
 const size = fs.statSync(path.join(dist, src)).size;
+const runtime = chunks[0].code;
+const lightPath = './assets/light-' + createHash('sha256').update(runtime).digest('hex').slice(0,16) + '.js';
+fs.writeFileSync(path.join(dist, lightPath), runtime);
+const digest = createHash('sha256').update(fs.readFileSync(path.join(dist, src))).digest('hex');
 const loader = `<script>
-(async () => {
-  const response = await fetch(${JSON.stringify(src)});
-  if (!response.ok) throw Error('HTTP ' + response.status);
-  const buffers = [];
-  let received = 0;
-  if (response.body && response.body.getReader) {
-    const reader = response.body.getReader();
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
-      buffers.push(part.value);
-      received += part.value.byteLength;
-      window.bootStatus.download(received, ${size});
-    }
-  } else buffers.push(await response.arrayBuffer());
-  const url = URL.createObjectURL(new Blob(buffers, {type:'text/javascript'}));
-  try { await import(url); } finally { URL.revokeObjectURL(url); }
-})().catch(window.bootStatus.downloadFailed);
+window.lightRuntime = ${JSON.stringify(lightPath)};
+(${loadGame.toString()})(${JSON.stringify(src)}, ${size}, ${JSON.stringify(digest)}).catch(window.bootStatus.downloadFailed);
 </script>`;
 fs.writeFileSync(indexPath, html.replace(entry, '').replace('</body>', () => loader + '</body>'));
 const code = chunks[0].code.replace(/<\/script/gi, '<\\/script');

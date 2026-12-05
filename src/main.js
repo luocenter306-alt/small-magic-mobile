@@ -44,7 +44,7 @@ import { createGiant } from './giant.js';
 
 import { optionalResource } from './startup.js';
 import { initTranslations } from './i18n.js';
-import { PRESETS, loadGraphics, renderPixelRatio, createFrameGate } from './graphics.js';
+import { PRESETS, loadGraphics, renderPixelRatio, adaptiveResolution, createFrameGate } from './graphics.js';
 import { createPlayerOptions } from './options.js';
 // Keep startup awaits inside a function for Safari versions without module-level await.
 async function boot() {
@@ -83,7 +83,8 @@ const titleEye = { position: new THREE.Vector3(), target: new THREE.Vector3() };
 const say = (text) => { told = Math.min(0.95, told + 0.1); if (loading) loading.textContent = text; bar?.style.setProperty('--p', told); };
 const turn = () => new Promise((resolve) => setTimeout(resolve, 0));
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-const drawRatio = () => capture ? 1 : renderPixelRatio(devicePixelRatio, graphics.scale, innerWidth, innerHeight, graphics.height);
+let resolution = 1;
+const drawRatio = () => capture ? 1 : resolution * renderPixelRatio(devicePixelRatio, graphics.scale, innerWidth, innerHeight, graphics.height);
 renderer.setPixelRatio(drawRatio());
 renderer.setSize(innerWidth, innerHeight);
 renderer.autoClear = false;
@@ -155,6 +156,7 @@ if (staff) {
 const input = new Input(renderer.domElement);
 const post = createPage(renderer, graphics);
 applyGraphics = () => {
+  resolution = 1;
   renderer.shadowMap.enabled = Boolean(graphics.shadows);
   world.setGraphics(graphics);
   post.setGraphics(graphics);
@@ -458,14 +460,21 @@ function run() {
   if (sound && !capture) { if (going || (menuUp && shown)) sound.wake(); else sound.sleep(); }
   const updateGate = createFrameGate(60);
   let rate = graphics.fps, renderGate = createFrameGate(rate);
+  let adapt = adaptiveResolution(rate, resolution);
   renderer.setAnimationLoop(going ? (now) => {
     if (innerWidth !== fitW || innerHeight !== fitH || renderer.getPixelRatio() !== drawRatio()) fitView();
     if (updateGate(now)) {
       tick(Math.max(0, now - last) / 1000, false);
       last = now;
     }
-    if (rate !== graphics.fps) renderGate = createFrameGate(rate = graphics.fps);
-    if (renderGate(now)) renderFrame();
+    if (rate !== graphics.fps) {
+      renderGate = createFrameGate(rate = graphics.fps);
+      adapt = adaptiveResolution(rate);
+    }
+    if (renderGate(now)) {
+      renderFrame();
+      if (begun && !menuUp) resolution = adapt(now);
+    }
   } : null);
 }
 fitView();

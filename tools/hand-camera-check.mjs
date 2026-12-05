@@ -52,7 +52,11 @@ try {
       const { ruin, world, THREE } = window.lab;
       const before = ruin.memory.pos.slice();
       ruin.blast(new THREE.Vector3(-22, world.ground(-22,17)+3, 17), 10, 2);
-      for (let i=0; i<30; i++) ruin.update(1/60);
+      if (ruin.moving <= 240) return false;
+      for (let i=0; i<30; i++) {
+        ruin.update(1/60);
+        if (ruin.stepped > 240) return false;
+      }
       const moved = ruin.memory.pos.some((v,i) => Math.abs(v-before[i]) > .1);
       const broken = ruin.broken;
       ruin.reset();

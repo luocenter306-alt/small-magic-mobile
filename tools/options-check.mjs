@@ -76,3 +76,13 @@ el('fullscreen-toggle').click(); await settle(); assert(active);
 el('fullscreen-toggle').click(); await settle(); assert(!active);
 stop(); await window.happyDOM.close();
 console.log('Options checks passed: three translated presets, selection and persistence, saved preset migration, vegetation counts, and frame scheduling.');
+
+const adapt = graphics.adaptiveResolution(30);
+let stamp = 0;
+assert.equal(adapt(stamp),1);
+for (let i=0;i<60;i++) adapt(stamp+=100);
+assert.equal(adapt(stamp),.6);
+assert.equal(adapt(stamp+=5000),.6);
+for (let i=0;i<900;i++) adapt(stamp+=1000/30);
+assert.equal(adapt(stamp),1);
+console.log('Adaptive resolution floor, pause and recovery passed.');

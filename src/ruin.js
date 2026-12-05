@@ -445,10 +445,14 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
   const rouseAll = () => { for (const C of comps) letGo(C); };
 
   const seenP = new Float32Array(ids.length * 3).fill(1e9), seenQ = new Float32Array(ids.length * 4), hq = new THREE.Quaternion();
+  // Count moving pieces during the existing transform pass. Hold the cheaper
+  // solver setting through brief gaps between GPU readbacks during a collapse.
+  let debrisLoad = 0, reducedFor = 0;
   let halvesNew = false;
   function draw() {
     let lo = Infinity, hi = -1;
     stir = 0;
+    debrisLoad = 0;
     for (let k = 0; k < ids.length; k++) {
       const piece = s.pieces[ids[k]];
       // (while time is gone back over they are drawn where they were, which the spell of time has written here)
@@ -462,6 +466,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
       m.compose(P.set(pos[p3], pos[p3 + 1], pos[p3 + 2]), Q.set(rot[q4], rot[q4 + 1], rot[q4 + 2], rot[q4 + 3]), S.set(piece.size[0], piece.size[1], piece.size[2])).premultiply(base);
       mesh.setMatrixAt(k, m);
       if (k < lo) lo = k; if (k > hi) hi = k;
+      if (moved > .004) debrisLoad++;
       if (moved > stir) stir = moved;
       if (moved > 0.05 && moved < 5 && compOf[k] >= 0 && comps[compOf[k]]?.live) rouse(pos[p3], pos[p3 + 1], pos[p3 + 2], 1.4, big);
       // (what has been thrown off the edge of the ground falls for ever, and the physics would never rest: far enough down, it is held where it is)
@@ -595,6 +600,8 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
         body.set({ position: [...own.p], rotation: [...own.q], velocity: o.vel, angularVelocity: own.ax.map((v) => v * own.spin) });
         cap[o.k] = null;
       }
+      reducedFor = debrisLoad >= 240 ? 1.5 : Math.max(0, reducedFor - dt);
+      world.iterations = reducedFor > 0 ? 8 : ITERATIONS;
       if (dt > 0 && !(asleep && mendIn <= 0 && easing <= 0)) world.update(dt);
       if (renewing && dt > 0 && s.renew()) renewing = false;
       // (welds made again by the spell of time are unbreakable for a moment, then as strong as they were)
@@ -668,6 +675,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
      * things came to be as they are: it is all simply put back.)
      */
     reset() {
+      reducedFor = debrisLoad = 0; world.iterations = ITERATIONS;
       wake();
       outgoing.length = 0; holeAt = null; holeFar = Infinity; hung.length = 0;
       easing = 0; mendIn = 0; world.gravity = [0, 0, -GRAVITY];
