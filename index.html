@@ -33,11 +33,11 @@
       /* the name: its own lettering, flat and of one colour (ui/logo.webp is only its shape) */
       .logo { display: block; width: min(70vh, 78vw); aspect-ratio: 1500 / 171; background: #f4dca6; -webkit-mask: url(ui/logo.webp) center / contain no-repeat; mask: url(ui/logo.webp) center / contain no-repeat; filter: drop-shadow(0 0.3vh 1.6vh rgba(10, 7, 22, 0.7)); }
       /* the seven spells, lit one after another as the loading goes */
-      #sigil { display: flex; gap: 1.5vh; margin: 6.4vh 0 0 0.4vh; --p: 0.02; }
+      #sigil { pointer-events: none; display: flex; gap: 1.5vh; margin: 6.4vh 0 0 0.4vh; --p: 0.02; }
       #sigil img { width: 5.4vh; height: 5.4vh; opacity: calc(0.2 + 0.8 * clamp(0, (var(--p) - var(--from, 0)) / 0.07, 1)); transform: scale(calc(0.86 + 0.14 * clamp(0, (var(--p) - var(--from, 0)) / 0.07, 1))); transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1.4); filter: drop-shadow(0 0.3vh 0.8vh rgba(10, 7, 22, 0.7)); }
-      #said { margin: 2.6vh 0 0 0.6vh; height: 2.6vh; }
+      #said { position: relative; z-index: 1; margin: 2.6vh 0 0 0.6vh; min-height: 48px; }
       #loading, #begin { font-size: 1.6vh; letter-spacing: 0.34em; text-transform: uppercase; opacity: 0.8; text-shadow: 0 0.2vh 1.2vh rgba(10, 7, 22, 0.9); }
-      #begin { opacity: 1; animation: breathe 2.6s ease-in-out infinite; }
+      #begin { position: relative; touch-action: manipulation; opacity: 1; animation: breathe 2.6s ease-in-out infinite; }
       #loading.failed { opacity: 1; }
       #note { position: absolute; left: 9.7vh; bottom: 4.4vh; font-size: 1.4vh; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.6; }
       /* The title: the meadow itself, alive, and over its left side the game's name and one line of choices (menu.js).
@@ -138,7 +138,7 @@
       <div id="front">
         <span class="logo" role="img" aria-label="Small Magic"></span>
         <div id="sigil"></div>
-        <div id="said"><span id="loading">Waking the meadow</span><button id="begin" type="button" hidden>Tap to begin</button></div>
+        <div id="said"><span id="loading">Loading game files</span><button id="begin" type="button" hidden>Tap to begin</button></div>
       </div>
       <div id="note" hidden></div>
     </div>
@@ -158,18 +158,54 @@
     <div id="spells"></div>
     <div id="seek" hidden>Looking for a rival</div>
     <div id="cut-tip" hidden>Tap Cast, swipe to aim, lift to release</div>
-    <button id="boot-retry" hidden style="position:fixed;z-index:9999;bottom:10%;left:50%;transform:translateX(-50%);padding:12px 18px;background:#241e31;color:white;border:1px solid #dbc291;border-radius:10px">轻量重试（关闭建筑物理） / Retry in light mode</button>
+    <div id="boot-help" hidden data-no-translate style="position:fixed;z-index:9999;bottom:6%;left:50%;transform:translateX(-50%);width:min(86vw,460px);padding:12px;background:#171122f5;color:white;text-align:center;font:14px/1.5 system-ui;border-radius:12px;overflow-wrap:anywhere">
+      <div id="boot-detail" role="status"></div>
+      <button id="boot-retry" style="margin-top:8px;padding:12px 18px;background:#493924;color:white;border:1px solid #dbc291;border-radius:10px"></button>
+    </div>
     <script>
       (() => {
+        const zh = /^zh/i.test(navigator.language);
+        const loading = document.getElementById('loading');
+        const help = document.getElementById('boot-help');
         const retry = document.getElementById('boot-retry');
-        const offer = () => { retry.hidden = false; };
-        setTimeout(offer, 25000);
-        addEventListener('error', e => { if (e.message || e.target?.tagName === 'SCRIPT') offer(); }, true);
-        addEventListener('unhandledrejection', offer);
-        document.addEventListener('webglcontextlost', () => {
-          if (!retry.isConnected) document.body.append(retry);
-          offer();
+        const detail = document.getElementById('boot-detail');
+        let active = true;
+        const stage = (cn, en) => { loading.textContent = zh ? cn : en; };
+        stage('正在下载游戏文件', 'Loading game files');
+        const show = message => {
+          detail.textContent = (loading.isConnected ? loading.textContent + ' · ' : '') + message;
+          help.hidden = false;
+        };
+        const timer = setTimeout(() => {
+          if (active && help.hidden) show(zh ? '加载较慢，可以继续等待或轻量重试' : 'Still loading. Wait or retry in light mode.');
+        }, 20000);
+        const fail = error => {
+          if (!active) return;
+          console.error(error);
+          show(String(error && error.message || error).slice(0, 220));
+        };
+        window.bootStatus = { stage, fail, done() {
+          active = false;
+          clearTimeout(timer);
+          help.hidden = true;
+        }};
+        addEventListener('error', e => {
+          if (!active) return;
+          if (e.target && e.target.tagName === 'SCRIPT' && e.target.src) {
+            const url = new URL(location.href);
+            if (!url.searchParams.has('refresh')) {
+              url.searchParams.set('refresh', Date.now());
+              location.replace(url);
+              return;
+            }
+            fail(zh ? '游戏文件下载失败，请检查网络后重试' : 'Game download failed. Check your connection and retry.');
+          } else if (e.message) fail(e.message);
         }, true);
+        addEventListener('unhandledrejection', e => fail(e.reason));
+        document.addEventListener('webglcontextlost', () => {
+          show(zh ? '图形渲染中断，请轻量重试' : 'Graphics interrupted. Retry in light mode.');
+        }, true);
+        retry.textContent = zh ? '轻量重试（关闭建筑物理）' : 'Retry without building physics';
         retry.onclick = () => {
           const url = new URL(location.href);
           url.searchParams.set('safe', Date.now());

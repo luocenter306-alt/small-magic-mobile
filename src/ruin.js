@@ -35,17 +35,19 @@ function lookOf(p) {
   return [4, { crate: '#b98a52', barrel: '#75502f', door: '#5f4128', shutter: '#3f6f60', floor: '#9c774a', cladding: '#8a6844' }[r] ?? '#8a6844'];
 }
 
+import { optionalResource } from './startup.js';
+
 export async function createRuin({ air, meadow, scene, fx, say, turn }) {
   const gpu = navigator.gpu;
   if (!gpu) return null;
-  const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null);
+  const adapter = await optionalResource(gpu.requestAdapter({ powerPreference: 'high-performance' }), 5000).catch(() => null);
   if (!adapter) return null;
   const most = 1 << 30;
-  const device = await adapter.requestDevice({ requiredLimits: {
+  const device = await optionalResource(adapter.requestDevice({ requiredLimits: {
     maxStorageBufferBindingSize: Math.min(most, adapter.limits.maxStorageBufferBindingSize),
     maxBufferSize: Math.min(most, adapter.limits.maxBufferSize),
     maxStorageBuffersPerShaderStage: Math.min(10, adapter.limits.maxStorageBuffersPerShaderStage),
-  } }).catch(() => null);
+  } }), 5000, late => late?.destroy()).catch(() => null);
   if (!device) return null;
 
   // the physics' measures: x as the meadow's, y the meadow's z the other way about, z up; the same origin

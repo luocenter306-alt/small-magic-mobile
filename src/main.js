@@ -26,7 +26,6 @@ import { createFx } from './fx.js';
 import { createFire } from './fire.js';
 import { createFlames } from './flames.js';
 import { createBeam } from './beam.js';
-import { createRuin } from './ruin.js';
 import { createBlast } from './blast.js';
 import { createHole } from './hole.js';
 import { createTwister } from './twister.js';
@@ -42,9 +41,13 @@ import { createMusic } from './music.js';
 import { createCleave } from './cleave.js';
 import { createGiant } from './giant.js';
 
+import { optionalResource } from './startup.js';
 import { initTranslations } from './i18n.js';
 import { PRESETS, loadGraphics, renderPixelRatio, createFrameGate } from './graphics.js';
 import { createPlayerOptions } from './options.js';
+// Keep startup awaits inside a function for Safari versions without module-level await.
+async function boot() {
+window.bootStatus.stage('正在初始化画面', 'Starting graphics');
 initTranslations();
 const safeStart = new URLSearchParams(location.search).has('safe');
 let graphics = safeStart ? PRESETS.low : loadGraphics();
@@ -78,12 +81,6 @@ let deaf = false;
 const titleEye = { position: new THREE.Vector3(), target: new THREE.Vector3() };
 const say = (text) => { told = Math.min(0.95, told + 0.1); if (loading) loading.textContent = text; bar?.style.setProperty('--p', told); };
 const turn = () => new Promise((resolve) => setTimeout(resolve, 0));
-// If making the game fails, they are told so, and are not left looking at a circle that will never close.
-let ready = false;
-const failed = (e) => { if (ready || !loading?.isConnected) return; loading.textContent = 'Could not start: reload the page'; loading.classList.add('failed'); console.error('loading failed:', e?.reason ?? e?.error ?? e?.message ?? e); };
-addEventListener('error', failed);
-addEventListener('unhandledrejection', failed);
-
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 const drawRatio = () => capture ? 1 : renderPixelRatio(devicePixelRatio, graphics.scale, innerWidth, innerHeight, graphics.height);
 renderer.setPixelRatio(drawRatio());
@@ -94,7 +91,7 @@ renderer.autoClear = false;
 {
   const gl = renderer.getContext(), named = gl.getExtension('WEBGL_debug_renderer_info');
   const card = named ? String(gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) : '';
-  if (!capture && !q.has('slow') && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(card)) {
+  if (!capture && !safeStart && !q.has('slow') && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(card)) {
     if (loading) { loading.textContent = 'Turn on hardware acceleration in your browser'; loading.classList.add('failed'); }
     console.warn('drawn on the processor:', card);
     await new Promise(() => {});
@@ -133,7 +130,7 @@ const staff = q.has('nostaff') ? null : createStaff({ air, atlas: world.atlas })
 if (staff) { staff.resize(innerWidth / innerHeight); fitting.push(() => staff.resize(innerWidth / innerHeight)); }
 // Wizards: the figure every player is seen as. One is your own, seen only when the view is from behind him (V);
 // the other stands for another player, and for now goes through what a player does by himself, a few paces along the way.
-const wizards = safeStart || q.has('nowizard') ? null : await loadWizard({ air, world, scene }).catch((e) => { console.warn('no wizard:', e?.message ?? e); return null; });
+const wizards = safeStart || (typeof __HAS_WIZARD__ !== 'undefined' && !__HAS_WIZARD__) || q.has('nowizard') ? null : await loadWizard({ air, world, scene }).catch((e) => { console.warn('no wizard:', e?.message ?? e); return null; });
 // (no wizard in this copy: then there is no duel, and it is the sandbox whole, with its spells and its buildings)
 if (duelling && !wizards) {
   duelling = false;
@@ -170,10 +167,11 @@ scene.add(fx.group);
 // (They are raised before the fire is made: nothing grows through their paving, so nothing burns there.)
 say('Raising the walls');
 await turn();
-const ruin = safeStart || q.has('noruin') || duelling ? null : await createRuin({ air, meadow: world, scene, fx, say, turn }).catch((e) => { console.warn('no buildings:', e); return null; });
+const ruin = safeStart || q.has('noruin') || duelling || !navigator.gpu ? null : await optionalResource(import('./ruin.js'), 12000)
+  .then(module => module?.createRuin({ air, meadow: world, scene, fx, say, turn })).catch((e) => { console.warn('no buildings:', e); return null; });
 if (ruin) world.blockers = (f) => { ruin.block(f); world.capBlock?.(f); };
 // (no WebGPU, or it failed: the meadow and the spells are all there, the buildings are not, and they are told why)
-else if (!q.has('noruin') && !duelling) lack('No buildings here: this browser has no WebGPU');
+else if (!safeStart && !q.has('noruin') && !duelling) lack(navigator.gpu ? 'Building physics unavailable' : 'No buildings here: this browser has no WebGPU');
 lap('ruin');
 const flames = createFlames(air);
 scene.add(flames.mesh);
@@ -435,7 +433,7 @@ function warmMagic() {
   world.warm?.(true);
 }
 timings.warm = [];
-for (let i = 0; i < (capture ? 3 : graphics === PRESETS.low ? 2 : 6); i++) {
+for (let i = 0; i < (capture ? 3 : safeStart ? 1 : graphics === PRESETS.low ? 2 : 6); i++) {
   const t = performance.now();
   if (i > 0) warmMagic();
   tick(1 / 60);
@@ -756,8 +754,7 @@ if (!capture) {
       duel: Boolean(duel),
     });
   }
-  document.getElementById("boot-retry")?.remove();
-  ready = true;
+  window.bootStatus.done();
   bar?.style.setProperty('--p', 1);
   loading?.remove();
   if (begin) begin.hidden = titleOn;
@@ -774,3 +771,6 @@ lab.ready = true;
 window.__block = { ready: true, timings, set() {} };
 // (the measuring tools go straight in)
 lab.begin = () => { if (!begun) { leaveTitle?.(); begun = true; title?.remove(); run(); } };
+
+}
+boot().catch(window.bootStatus.fail);
