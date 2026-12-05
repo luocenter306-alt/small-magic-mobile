@@ -1,3 +1,4 @@
+import { handPack } from './tools/hand-pack.mjs';
 import { existsSync } from 'node:fs';
 // The game's build: index.html at the top of dist, every path relative, nothing from other hosts.
 import { fileURLToPath } from 'node:url';
@@ -6,6 +7,7 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 
 export default {
   root: here,
+  plugins: [handPack()],
   base: './',
   define: { __HAS_WIZARD__: JSON.stringify(existsSync(here + 'public/people/wizard.glb')) },
   publicDir: 'public',

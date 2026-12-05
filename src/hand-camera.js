@@ -1,15 +1,18 @@
 import './hand-camera.css';
 
-const base = new URL('./vendor/hands/', document.baseURI);
+import { loadHands } from './hand-download.js';
+import { getLanguage } from './i18n.js';
 let loadingLibrary;
 
-function loadLibrary() {
+function loadLibrary(locate) {
   if (window.Hands) return Promise.resolve();
   loadingLibrary ??= new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = new URL('hands.js', base).href;
-    script.onload = resolve;
-    script.onerror = () => { script.remove(); reject(new Error('MediaPipe script could not load')); };
+    script.src = locate('hands.js');
+    const fail = () => { clearTimeout(timer); script.remove(); reject(new Error('MediaPipe script could not load')); };
+    const timer = setTimeout(fail, 12000);
+    script.onload = () => { clearTimeout(timer); if (window.Hands) resolve(); else fail(); };
+    script.onerror = fail;
     document.head.append(script);
   }).catch(error => { loadingLibrary = undefined; throw error; });
   return loadingLibrary;
@@ -55,6 +58,7 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
     active = undefined;
     if (session) {
       clearTimeout(session.timer);
+      session.controller.abort();
       cancelAnimationFrame(session.raf);
       session.stream?.getTracks().forEach(track => track.stop());
       if (session.model) {
@@ -84,16 +88,28 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
       fail('Open the HTTPS game link to use the camera.');
       return;
     }
-    const session = {};
+    const session = { controller: new AbortController() };
     active = session;
     guide.hidden = true;
     show('Waiting for camera permission…');
     deadline(session, 45000, 'Camera permission timed out. Check site permissions and retry.');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const permission = navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } },
       });
+      // Start the download alongside permission, while keeping getUserMedia on the tap.
+      const progress = ({ loaded, total, attempt }) => {
+        if (active !== session || !session.preview) return;
+        deadline(session, 50000, 'Tracking download timed out. Check your connection and retry.');
+        const zh = getLanguage() === 'zh';
+        const label = attempt ? (zh ? '重试' : 'Retry') : (zh ? '手势模型' : 'Hand model');
+        show(label + ' ' + Math.floor(100 * loaded / total) + '% · ' + (loaded / 1048576).toFixed(1) + '/' + (total / 1048576).toFixed(1) + ' MB');
+      };
+      let last;
+      const download = loadHands(value => { last = value; progress(value); }, session.controller.signal);
+      download.catch(() => {}); // Permission or playback may still be pending.
+      const stream = await permission;
       if (active !== session) { stream.getTracks().forEach(track => track.stop()); return; }
       session.stream = stream;
       for (const track of stream.getVideoTracks()) {
@@ -103,17 +119,28 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
       video.srcObject = stream;
       await video.play();
       if (active !== session) return;
+      session.preview = true;
+      session.phase = 'download';
       show('Loading hand tracking…');
-      deadline(session, 45000, 'Tracking download timed out. Check your connection and retry.');
-      await loadLibrary();
-      if (active === session) show('Preparing gesture model…');
+      deadline(session, 50000, 'Tracking download timed out. Check your connection and retry.');
+      if (last) progress(last);
+      const locateFile = await download;
       if (active !== session) return;
-      const model = session.model = new window.Hands({ locateFile: file => new URL(file, base).href });
+      session.phase = 'init';
+      show('Starting hand recognition…');
+      deadline(session, 30000, 'Gesture initialization timed out. Retry camera.');
+      await loadLibrary(locateFile);
+      if (active !== session) return;
+      const model = session.model = new window.Hands({ locateFile });
       model.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
       model.onResults(({ multiHandLandmarks }) => {
         if (active !== session || !canTrack()) return;
-        if (!session.ready) { session.ready = true; guide.hidden = false; show('Show one hand'); }
+        if (!session.ready) { session.ready = true; guide.hidden = false; }
         const hand = multiHandLandmarks?.[0] ?? null;
+        if (session.detected !== Boolean(hand)) {
+          session.detected = Boolean(hand);
+          show(hand ? 'Hand detected' : 'Show one hand');
+        }
         const aspect = video.videoWidth / video.videoHeight || 4 / 3;
         dot.hidden = !hand;
         if (hand) {
@@ -154,7 +181,11 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
     } catch (error) {
       if (active !== session) return;
       console.warn('Camera startup failed', error.name, error.message);
-      if (error.name === 'NotAllowedError') fail('Camera blocked. Allow camera access in your browser and retry.');
+      if (session.phase === 'download') {
+        const reason = String(error.message || error.name).slice(0, 72);
+        fail((getLanguage() === 'zh' ? '模型下载失败，点重试可继续。' : 'Model download failed. Retry to resume. ') + reason);
+      } else if (session.phase === 'init') fail('Gesture initialization failed. Retry camera.');
+      else if (error.name === 'NotAllowedError') fail('Camera blocked. Allow camera access in your browser and retry.');
       else if (error.name === 'NotFoundError') fail('No camera found.');
       else if (error.name === 'NotReadableError') fail('Camera is busy. Close other camera apps and retry.');
       else fail('Hand tracking could not start. Tap Camera to retry.');
