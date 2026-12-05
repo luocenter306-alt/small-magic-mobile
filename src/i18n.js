@@ -17,7 +17,7 @@ export const ZH = {
   'Waiting for camera permission…': '等待摄像头授权…', 'Loading hand tracking…': '正在加载手势识别…',
   'Show one hand': '请将一只手放进画面', 'Open the HTTPS game link to use the camera.': '请打开 HTTPS 版游戏使用摄像头。',
   'Camera disconnected. Tap Camera to retry.': '摄像头已断开，点摄像头重试。',
-  'Camera blocked. Allow camera access in your browser and retry.': '摄像头权限被拒绝，请在浏览器中允许后重试。',
+  'Camera blocked. Allow camera access in your browser and retry.': '请在网站权限中允许摄像头，再点重试。安卓 Chrome 可点地址栏左侧图标 → 权限 → 摄像头。若仍被拒绝，请检查系统给浏览器的相机权限。',
   'No camera found.': '未找到摄像头。',
   'Camera is busy. Close other camera apps and retry.': '摄像头被占用，请关闭其他摄像头应用后重试。',
   'Hand tracking could not start. Tap Camera to retry.': '手势识别启动失败，请点摄像头重试。',

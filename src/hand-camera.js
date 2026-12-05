@@ -34,7 +34,11 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
   retry.textContent = 'Retry camera';
   retry.hidden = true;
   retry.onclick = () => document.querySelector('[data-action="camera"]')?.click();
-  preview.append(retry);
+  const dismiss = document.createElement('button');
+  dismiss.className = 'dismiss-error';
+  dismiss.textContent = 'Close';
+  dismiss.onclick = () => { preview.hidden = true; };
+  preview.append(retry, dismiss);
   let active;
   function deadline(session, ms, message) {
     clearTimeout(session.timer);
