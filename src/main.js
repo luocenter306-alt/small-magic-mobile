@@ -292,7 +292,7 @@ function tick(dt, draw = true) {
     const gesture = handMode.gestures.read(performance.now(), inp.cast);
     inp.cast = gesture.cast;
     if (gesture.point) {
-      cleave.point(...gesture.point);
+      cleave.point(...gesture.point, true);
       inp.look.x = inp.look.y = 0;
     }
   }
@@ -481,7 +481,7 @@ let last = performance.now();
 function run() {
   last = performance.now();
   // (every frame also looks at the window's size itself, in case a resize was ever missed)
-  const going = shown && (begun || titled) && !paused && !capture;
+  const going = shown && (begun || titled) && !paused && !capture && (!playerOptions.isOpen || net?.playing);
   // (stopped with a menu over it, sound goes on: the menu has sounds of its own, and the world is turned down under it)
   if (sound && !capture) { if (going || (menuUp && shown)) sound.wake(); else sound.sleep(); }
   const updateGate = createFrameGate(60);
@@ -748,7 +748,14 @@ if (!capture) {
   portrait.addEventListener('change', syncVisibility);
   document.addEventListener('visibilitychange', syncVisibility);
   addEventListener('pagehide', () => handMode?.camera.stop());
-  playerOptions.onOpen = () => { input.touch?.clear(); setPaused(true); };
+  // Suspend local play without entering the separate pause menu. If that menu
+  // was already open, closing graphics leaves its original state intact.
+  playerOptions.onOpen = () => {
+    input.touch?.clear();
+    handMode?.gestures.clear();
+    run();
+  };
+  playerOptions.onClose = run;
   if (!testing) {
     begin.addEventListener('click', start);
     if (spells && cleave) {
@@ -764,7 +771,7 @@ if (!capture) {
         charge: () => spellCharge,
         onSample: gestures.sample,
         onStop: () => { gestures.clear(); input.touch?.cameraActive(false); },
-        canTrack: () => begun && !paused && !deaf && shown,
+        canTrack: () => begun && !paused && !playerOptions.isOpen && !deaf && shown,
       });
       handMode = { gestures, camera };
     }
@@ -779,7 +786,7 @@ if (!capture) {
       spells.select(index);
     });
     createTouchControls(input, {
-      state: () => ({ begun, paused, menu: Boolean(menu?.shown) }),
+      state: () => ({ begun, paused: paused || playerOptions.isOpen, menu: Boolean(menu?.shown) }),
       pause: () => { if (net?.playing) page('pause'); else setPaused(true); },
       reset: () => { input.touch?.clear(); resetMeadow(); },
       chooseSpell: () => { setPaused(true); page('spells'); },

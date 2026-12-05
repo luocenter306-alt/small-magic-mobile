@@ -13,8 +13,8 @@ const { createPlayerOptions } = await import(`data:text/javascript;base64,${Buff
 setLanguage('en');
 document.body.innerHTML = '<p id="spell">Fire</p><p id="pause">Paused</p><p id="help">Swipe the world to aim</p>';
 const stop = initTranslations();
-let applied = null, opens = 0;
-const api = createPlayerOptions(graphics.PRESETS.high, (config) => { applied = config; }); api.onOpen = () => opens++;
+let applied = null, opens = 0, closes = 0;
+const api = createPlayerOptions(graphics.PRESETS.high, (config) => { applied = config; }); api.onOpen = () => opens++; api.onClose = () => closes++;
 const settle = async () => { await new Promise(resolve => setTimeout(resolve, 0)); };
 const el = (id) => document.getElementById(id);
 const buttons = [...el('graphics-panel').querySelectorAll('[data-preset]')];
@@ -31,14 +31,21 @@ assert.deepEqual(buttons.map(button => button.textContent), ['Low', 'Medium', 'H
 assert.equal(el('graphics-panel').querySelectorAll('select, input').length, 0);
 el('graphics-open').click(); assert.equal(opens, 1); assert(!el('graphics-panel').hidden);
 for (const button of buttons) {
+  if (!api.isOpen) el('graphics-open').click();
   button.click();
+  assert(!api.isOpen && el('graphics-backdrop').hidden);
   const preset = button.dataset.preset;
   assert.equal(applied, graphics.PRESETS[preset]);
   assert.equal(applied.fps, {low:30,medium:45,high:60,ultra:60}[preset]);
   assert.equal(graphics.loadGraphics(), applied, 'preset persists');
   assert.deepEqual(buttons.filter(b => b.getAttribute('aria-pressed') === 'true'), [button]);
 }
-el('graphics-close').click(); assert(el('graphics-panel').hidden);
+el('graphics-open').click(); buttons.at(-1).click();
+assert(!api.isOpen, 'reselecting the current preset also returns to play');
+el('graphics-open').click(); el('graphics-backdrop').click();
+assert(!api.isOpen);
+el('graphics-open').click(); el('graphics-close').click(); assert(el('graphics-panel').hidden);
+assert.equal(opens, closes);
 assert.equal(graphics.renderPixelRatio(3, graphics.PRESETS.low.scale), 1.2);
 for (const p of Object.values(graphics.PRESETS)) {
   for (const [w,h] of [[1920,1080],[1080,1920],[2400,1080]]) {

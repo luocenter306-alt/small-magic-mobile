@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { guideStroke } from '../src/cleave.js';
 import { createCleaveGestures, createSpellGestures } from '../src/hand-gestures.js';
 
 const palm = [[0,0],[-.3,-.15],[-.45,-.4],[-.65,-.72],[-.88,-1.1],[-.3,-.95],[-.35,-1.35],[-.37,-1.6],[-.38,-1.85],[0,-1],[0,-1.45],[0,-1.72],[0,-2],[.25,-.95],[.28,-1.35],[.29,-1.6],[.3,-1.82],[.48,-.85],[.52,-1.20],[.56,-1.37],[.6,-1.52]];
@@ -86,3 +88,19 @@ for (const key of ['fire','frost','wind','growth','explosion','singularity','tor
   assert.equal(cancelled,1);
 }
 console.log('Palm, fist, flick and tracking loss passed for ordinary spells.');
+
+// Test arbitrary diagonal strokes, including a deliberately wide curve.
+const normal = new Vector3(1,1,0).normalize();
+const ray = (x,jitter) => new Vector3(x,-x,-1).addScaledVector(normal,jitter).normalize();
+const path = [ray(-.4,0),ray(-.2,.025),ray(0,-.022),ray(.2,.025),ray(.39,0)];
+const original = path.map(p=>p.clone()), guided = path.map(()=>new Vector3());
+const end = ray(.4,0);
+guideStroke(path,normal,end,guided);
+assert.deepEqual(path,original);
+assert.deepEqual(guided[0],path[0]);
+assert.deepEqual(guided.at(-1),end);
+for (const p of guided.slice(1,-1)) assert(Math.abs(p.dot(normal)) < .012);
+path[2] = ray(0,.3);
+guideStroke(path,normal,end,guided);
+assert(guided[2].angleTo(path[2]) < .05);
+console.log('Camera stroke smoothing preserves endpoints and deliberate bends.');

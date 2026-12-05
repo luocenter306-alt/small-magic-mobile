@@ -12,6 +12,7 @@ export function createPlayerOptions(initial, apply) {
       <button id="graphics-open" type="button" aria-expanded="false" aria-controls="graphics-panel">Graphics</button>
     </div>
     <p id="fullscreen-notice" role="status" hidden>Fullscreen is unavailable here. Try opening the game in your browser.</p>
+    <div id="graphics-backdrop" hidden></div>
     <section id="graphics-panel" role="dialog" aria-labelledby="graphics-title" hidden>
       <div class="graphics-heading"><h2 id="graphics-title">Graphics settings</h2><button id="graphics-close" type="button">Close</button></div>
       <div class="graphics-presets">
@@ -28,7 +29,8 @@ export function createPlayerOptions(initial, apply) {
   const fullscreen = root.querySelector('#fullscreen-toggle');
   const notice = root.querySelector('#fullscreen-notice');
   const presets = [...root.querySelectorAll('[data-preset]')];
-  const api = { onOpen: null };
+  const backdrop = root.querySelector('#graphics-backdrop');
+  const api = { onOpen: null, onClose: null, get isOpen() { return !panel.hidden; } };
 
   const draw = () => {
     for (const button of presets) button.setAttribute('aria-pressed', String(button.dataset.preset === selected));
@@ -36,11 +38,13 @@ export function createPlayerOptions(initial, apply) {
   for (const button of presets) {
     button.addEventListener('click', () => {
       const preset = button.dataset.preset;
-      if (preset === selected) return;
-      selected = preset;
-      saveGraphics(selected);
-      apply(PRESETS[selected]);
-      draw();
+      if (preset !== selected) {
+        selected = preset;
+        saveGraphics(selected);
+        apply(PRESETS[selected]);
+        draw();
+      }
+      close();
     });
   }
   let noticeTimer;
@@ -74,18 +78,28 @@ export function createPlayerOptions(initial, apply) {
   document.addEventListener('webkitfullscreenchange', syncFullscreen);
 
   const close = () => {
-    panel.hidden = true;
+    if (panel.hidden) return;
+    panel.hidden = backdrop.hidden = true;
     open.setAttribute('aria-expanded', 'false');
-    open.focus();
+    open.focus({ preventScroll: true });
+    api.onClose?.();
   };
   open.addEventListener('click', () => {
     if (!panel.hidden) return close();
+    panel.hidden = backdrop.hidden = false;
     api.onOpen?.();
-    panel.hidden = false;
     open.setAttribute('aria-expanded', 'true');
     presets.find(button => button.dataset.preset === selected)?.focus();
   });
   closeButton.addEventListener('click', close);
+  backdrop.addEventListener('click', close);
+  document.addEventListener('keydown', event => {
+    if (!panel.hidden && event.key === 'Escape') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      close();
+    }
+  }, true);
   draw();
   return api;
 }

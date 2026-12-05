@@ -18,6 +18,21 @@
 //   post                            what the finishing pass is to do this frame (page.js `cleave`)
 import * as THREE from 'three';
 
+// The actual cut already follows the plane through the two endpoints. Pull
+// small sideways jitters toward that plane, leaving deliberate bends visible.
+export function guideStroke(path, normal, end, guided) {
+  const last = path.length - 1;
+  guided[0].copy(path[0]);
+  guided[last].copy(end);
+  for (let i = 1; i < last; i++) {
+    const p = path[i], next = i + 1 === last ? end : path[i + 1];
+    const offset = p.dot(normal);
+    const smooth = (path[i - 1].dot(normal) + 2 * offset + next.dot(normal)) / 4;
+    const correction = THREE.MathUtils.clamp(.4 * smooth - offset, -.045, .045);
+    guided[i].copy(p).addScaledVector(normal, correction).normalize();
+  }
+}
+
 // How far it reaches (m), how far before the eye the stroke is laid (m), and how wide it is drawn (radians each side).
 // (INK: half the breadth of the seam's ribbon, 6 m before the eye: its light is the middle third of that, the rest its glow and a rim of shade)
 const REACH = 95, LAY = 6, INK = 0.078, THIN = 0.0032;
@@ -188,7 +203,8 @@ export function createCleave({ air, world, ruin, fx, scene, camera, heard }) {
   dot.renderOrder = 21; dot.visible = false; dot.scale.setScalar(LAY * 0.2); scene.add(dot);
   let realT = 0;
   // the stroke as it was really drawn: the ways the brush has pointed, in order (the cut is the straight of it, end to end)
-  const path = [], cur = V();
+  const path = [], guided = [], cur = V();
+  let handStroke = false;
   let aimT = 0, focusK = 0, punch = 0, landed = null;
   const stats = { welds: 0, pieces: 0, trees: 0 };
 
@@ -208,10 +224,22 @@ export function createCleave({ air, world, ruin, fx, scene, camera, heard }) {
   function layRibbon(width) {
     // (laid before wherever the eye is now, along the directions it was drawn in: so it stays over what it crosses as the view turns)
     const ex = camera.position, last = path.length - 1;
+    let points = path;
+    if (handStroke && last >= 2) {
+      while (guided.length <= last) guided.push(V());
+      guideStroke(path, n, d1, guided);
+      points = guided;
+    }
     for (let i = 0; i <= N; i++) {
-      // (along the way the brush went, where it has been written down; else along the straight of it)
-      if (last >= 2) { const f = (i / N) * last, k = Math.min(last - 1, Math.floor(f)); tmp.copy(path[k]).lerp(path[k + 1], f - k).normalize(); side.copy(path[Math.min(last, k + 2)]).sub(path[Math.max(0, k - 1)]); side.crossVectors(tmp, side); if (side.lengthSq() < 1e-10) side.copy(n); else side.normalize(); }
-      else { along(i / N, tmp); side.copy(n); }
+      if (last >= 2) {
+        const f = (i / N) * last, k = Math.min(last - 1, Math.floor(f));
+        tmp.copy(points[k]).lerp(points[k + 1], f - k).normalize();
+        side.copy(points[Math.min(last, k + 2)]).sub(points[Math.max(0, k - 1)]);
+        side.crossVectors(tmp, side);
+        if (side.lengthSq() < 1e-10) side.copy(n);
+        else side.normalize();
+        if (handStroke && side.dot(n) < 0) side.negate();
+      } else { along(i / N, tmp); side.copy(n); }
       const c = tmp2.copy(ex).addScaledVector(tmp, LAY), w = LAY * width;
       posA.set([c.x - side.x * w, c.y - side.y * w, c.z - side.z * w, c.x + side.x * w, c.y + side.y * w, c.z + side.z * w], i * 6);
     }
@@ -301,8 +329,9 @@ export function createCleave({ air, world, ruin, fx, scene, camera, heard }) {
       brush.y = THREE.MathUtils.clamp(brush.y + dy, -half * 0.88, half * 0.88);
       return true;
     },
-    point(nx, ny) {
+    point(nx, ny, fromHand = false) {
       if (!api.locked) return;
+      handStroke = fromHand;
       const half = (camera.fov * Math.PI) / 360, wide = Math.atan(Math.tan(half) * camera.aspect);
       brush.x = Math.atan(THREE.MathUtils.clamp(nx, -1, 1) * Math.tan(wide * 0.92));
       brush.y = Math.atan(THREE.MathUtils.clamp(ny, -1, 1) * Math.tan(half * 0.88));
@@ -315,6 +344,7 @@ export function createCleave({ air, world, ruin, fx, scene, camera, heard }) {
       if (phase === 'strike') { lastDown = down; return; }
       const pressed = down && !lastDown;
       if (pressed && phase === 'idle') {
+        handStroke = false;
         // the first press takes the brush out: the world stops, the view is held where it is, and the brush is free
         phase = 'aim'; aimT = 0; theta = 0; path.length = 0;
         euler.setFromQuaternion(camera.quaternion, 'YXZ'); brush.yaw = euler.y - Math.PI; brush.pitch = -euler.x; brush.x = 0; brush.y = 0;
