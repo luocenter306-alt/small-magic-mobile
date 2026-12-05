@@ -1,6 +1,6 @@
 // Coordinates come from the unmirrored camera. Mirror once to match the preview.
 const paths = [[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[17,0]];
-const gold = '#ffd76a', green = '#9fe8a0', red = '#ff7a6a';
+const gold = '#ffd76a', red = '#ff3939';
 const clamp = n => Math.min(1,Math.max(0,n || 0));
 
 export function createHandOverlay(canvas) {
@@ -28,23 +28,21 @@ export function createHandOverlay(canvas) {
     ctx.clearRect(0,0,W,H);
     const points = hand.map(p => [(1-p.x)*W,p.y*H]);
     const power = clamp(charge);
-    const tint = state.released || state.pose === 'fist' ? red
-      : state.drawing || state.pinched ? gold
-      : state.charging ? 'rgb(' + Math.round(159+96*power) + ',' + Math.round(232-17*power) + ',' + Math.round(160-54*power) + ')'
-      : state.pose === 'palm' ? green : '#fff';
+    const tint = state.charging || state.drawing ? red : gold;
     ctx.lineCap = ctx.lineJoin = 'round';
     ctx.beginPath();
     for (const chain of paths) {
       ctx.moveTo(...points[chain[0]]);
       for (let i=1;i<chain.length;i++) ctx.lineTo(...points[chain[i]]);
     }
-    ctx.strokeStyle = '#140e24bb'; ctx.lineWidth = 8; ctx.stroke();
-    ctx.strokeStyle = tint; ctx.lineWidth = 5; ctx.stroke();
+    ctx.strokeStyle = '#140e24bb'; ctx.lineWidth = 5; ctx.stroke();
+    ctx.strokeStyle = tint; ctx.lineWidth = 3; ctx.stroke();
     ctx.fillStyle = '#fff';
     for (const p of points) { circle(...p,3.5); ctx.fill(); }
     if (cut) {
+      ctx.lineWidth = 5;
       const a=points[4], b=points[8], x=(a[0]+b[0])/2, y=(a[1]+b[1])/2;
-      ctx.strokeStyle = ctx.fillStyle = state.pinched ? gold : '#fff';
+      ctx.strokeStyle = ctx.fillStyle = tint;
       ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
       circle(x,y,13); ctx.stroke(); circle(x,y,4); ctx.fill();
     }
