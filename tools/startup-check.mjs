@@ -25,6 +25,7 @@ for (const [file, started, expected] of [
   if (started === 'ready') window.bootStatus.done();
   assert.equal(timers.has(15000), false);
   timers.get(30000)?.();
+  if (expected && !started) window.bootStatus.downloadFailed(new Error('Cancelled by navigation'));
   assert.equal(redirects.length, expected);
   if (expected) {
     assert.equal(redirects[0].pathname, '/game/light.html');

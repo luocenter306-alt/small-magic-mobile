@@ -178,7 +178,12 @@
         const detail = document.getElementById('boot-detail');
         let active = true;
         const light = location.pathname.endsWith('/light.html');
+        let switching = false;
         const retryLight = () => {
+          if (switching) return;
+          switching = true;
+          // A cancelled fetch can reject during navigation. Do not redirect twice.
+
           const url = new URL('light.html', location.href);
           url.search = location.search;
           url.searchParams.set('safe', Date.now());
@@ -256,7 +261,7 @@
           show(zh ? '图形渲染中断，请轻量重试' : 'Graphics interrupted. Retry in light mode.');
         }, true);
         retry.textContent = zh ? '轻量重试（保留建筑破坏）' : 'Retry in light mode';
-        retry.onclick = retryLight;
+        retry.onclick = () => { switching = false; retryLight(); };
       })();
     </script>
     <script type="module" src="/src/main.js"></script>
