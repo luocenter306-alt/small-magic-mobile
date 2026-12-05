@@ -21,20 +21,20 @@ const buttons = [...el('graphics-panel').querySelectorAll('[data-preset]')];
 setLanguage(getLanguage() === 'en' ? 'zh' : 'en'); await settle();
 assert.equal(getLanguage(), 'zh'); assert.equal(document.documentElement.lang, 'zh-CN');
 assert.equal(el('spell').textContent, '火焰'); assert.equal(el('pause').textContent, '已暂停');
-assert.equal(el('graphics-open').textContent, '画面'); assert.equal(el('language-switch'), null);
-assert.deepEqual(buttons.map(button => button.textContent), ['低', '中', '高']);
+assert.equal(el('graphics-open').textContent, '画质'); assert.equal(el('language-switch'), null);
+assert.deepEqual(buttons.map(button => button.textContent), ['低', '中', '高', '极致']);
 assert.equal(el('fullscreen-toggle').textContent, '全屏');
 el('spell').textContent = 'Cleave'; await settle(); assert.equal(el('spell').textContent, '斩击');
 setLanguage(getLanguage() === 'en' ? 'zh' : 'en'); await settle(); assert.equal(el('spell').textContent, 'Cleave');
 assert.equal(el('graphics-open').textContent, 'Graphics');
-assert.deepEqual(buttons.map(button => button.textContent), ['Low', 'Medium', 'High']);
+assert.deepEqual(buttons.map(button => button.textContent), ['Low', 'Medium', 'High', 'Ultra']);
 assert.equal(el('graphics-panel').querySelectorAll('select, input').length, 0);
 el('graphics-open').click(); assert.equal(opens, 1); assert(!el('graphics-panel').hidden);
 for (const button of buttons) {
   button.click();
   const preset = button.dataset.preset;
   assert.equal(applied, graphics.PRESETS[preset]);
-  assert.equal(applied.fps, {low:30,medium:45,high:60}[preset]);
+  assert.equal(applied.fps, {low:30,medium:45,high:60,ultra:60}[preset]);
   assert.equal(graphics.loadGraphics(), applied, 'preset persists');
   assert.deepEqual(buttons.filter(b => b.getAttribute('aria-pressed') === 'true'), [button]);
 }
@@ -58,7 +58,11 @@ const mesh = (count) => ({ geometry: { isInstancedBufferGeometry: true, instance
 const grass1=mesh(300000), grass2=mesh(420000), stem=mesh(110000), flower=mesh(110000);
 const layers = [[grass1], [grass2], [stem,flower]].map(list => ({ traverse: (fn) => list.forEach(fn) }));
 graphics.setVegetationCounts(layers, graphics.PRESETS.low); assert.equal(grass1.geometry.instanceCount, 0); assert.equal(flower.geometry.instanceCount, 0);
-graphics.setVegetationCounts(layers, graphics.PRESETS.high); assert.equal(grass1.geometry.instanceCount, 90000); assert.equal(stem.geometry.instanceCount, 33000);
+graphics.setVegetationCounts(layers, graphics.PRESETS.high); assert.equal(grass1.geometry.instanceCount, 180000); assert.equal(stem.geometry.instanceCount, 66000);
+graphics.setVegetationCounts(layers, graphics.PRESETS.ultra);
+assert.equal(grass1.geometry.instanceCount, 300000);
+assert.equal(stem.geometry.instanceCount, 110000);
+assert.equal(graphics.presetName({grass:30,flowers:30,shadows:1024,samples:2}), 'high');
 for (const cap of [30, 45, 60]) {
   for (const rate of [30, 60, 90, 120, 144, 240]) {
     const gate = graphics.createFrameGate(cap);
@@ -75,7 +79,7 @@ document.documentElement.requestFullscreen = undefined;
 el('fullscreen-toggle').click(); await settle(); assert(active);
 el('fullscreen-toggle').click(); await settle(); assert(!active);
 stop(); await window.happyDOM.close();
-console.log('Options checks passed: three translated presets, selection and persistence, saved preset migration, vegetation counts, and frame scheduling.');
+console.log('Options checks passed: four translated presets, selection and persistence, saved preset migration, vegetation counts, and frame scheduling.');
 
 const adapt = graphics.adaptiveResolution(30);
 let stamp = 0;

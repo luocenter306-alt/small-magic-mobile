@@ -33,7 +33,26 @@ body.touch { -webkit-user-select: none; user-select: none; }
 .touch-actions { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(65px, calc(env(safe-area-inset-bottom) + 44px)); display: grid; grid-template-columns: auto auto; gap: 9px; }
 .touch-cast { grid-column: span 2; min-height: 68px !important; }
 .duel-actions .touch-cast { min-height: 48px !important; }
-.touch-cast small { font-size: 11px; opacity: .75; }
+#touch-controls .touch-cast {
+  position: relative;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+#touch-controls .touch-cast::before {
+  content: '';
+  position: absolute;
+  inset: 5%;
+  pointer-events: none;
+  background: var(--cast-art) center / contain no-repeat;
+}
+#touch-controls .touch-cast.held::before {
+  transform: scale(.93);
+  filter: brightness(1.25) drop-shadow(0 0 5px #ffd67e);
+}
 .touch-spells { position: absolute; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; white-space: nowrap; }
 .touch-spells span { font-size: 11px; text-shadow: 0 1px 4px #000; }
 body.touch #spells { --s: clamp(28px, 6vmin, 55px); top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); }
@@ -73,7 +92,6 @@ body.compact-game #touch-controls .touch-cast {
   grid-column: auto;
   min-height: 44px !important;
 }
-body.compact-game .touch-cast small { font-size: 10px; }
 body.compact-game .touch-spells { gap: 8px; bottom: calc(6px + env(safe-area-inset-bottom)); }
 body.compact-game #touch-stick {
   left: calc(16px + env(safe-area-inset-left));

@@ -18,6 +18,7 @@ export function createPlayerOptions(initial, apply) {
         <button type="button" data-preset="low">Low</button>
         <button type="button" data-preset="medium">Medium</button>
         <button type="button" data-preset="high">High</button>
+        <button type="button" data-preset="ultra">Ultra</button>
       </div>
     </section>`;
   document.body.append(root);

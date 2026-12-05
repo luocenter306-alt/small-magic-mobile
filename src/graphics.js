@@ -2,7 +2,8 @@
 export const PRESETS = {
   low: { scale: 40, height: 360, particles: 15, fps: 30, grass: 0, flowers: 0, shadows: 0, samples: 0, rays: false, bloom: false },
   medium: { scale: 60, height: 540, particles: 30, fps: 45, grass: 10, flowers: 10, shadows: 0, samples: 0, rays: false, bloom: false },
-  high: { scale: 80, height: 720, particles: 50, fps: 60, grass: 30, flowers: 30, shadows: 1024, samples: 2, rays: true, bloom: false },
+  high: { scale: 100, height: 1080, particles: 75, fps: 60, grass: 60, flowers: 60, shadows: 2048, samples: 2, rays: true, bloom: true },
+  ultra: { scale: 125, height: 1440, particles: 100, fps: 60, grass: 100, flowers: 100, shadows: 4096, samples: 4, rays: true, bloom: true },
 };
 export const DEFAULT_PRESET = navigator.maxTouchPoints > 0 || globalThis.matchMedia?.('(pointer: coarse)').matches ? 'low' : 'high';
 const detailFields = ['grass', 'flowers', 'shadows', 'samples', 'rays', 'bloom'];
@@ -10,6 +11,7 @@ export function presetName(value) {
   if (typeof value === 'string' && Object.hasOwn(PRESETS, value)) return value;
   // Older presets were saved as an object. Keep the prior level when its scene details match.
   if (value && typeof value === 'object') {
+    if (value.grass === 30 && value.flowers === 30 && value.shadows === 1024 && value.samples === 2) return 'high';
     return Object.keys(PRESETS).find(key => detailFields.every(field => value[field] === PRESETS[key][field])) ?? DEFAULT_PRESET;
   }
   return DEFAULT_PRESET;

@@ -465,20 +465,23 @@ export async function createWorld({ air, scene, say, turn, graphics }) {
   gl_FragColor = vec4(air(lit(cCol, cSun * (vFace > 0.5 ? 0.8 : 1.0), 1.0) + cCol * lamps(vWorld), vWorld), 1.0);`,
   });
   // grass in two rings, and the flowers
-  let vegetation;
+  let vegetation = [], capacity = 0;
   function updatePlants(config) {
-    if (!vegetation && !config.grass && !config.flowers) return;
-    if (!vegetation) {
-      vegetation = [
-        createGrass(air, { count: 90000, tile: 30, segs: 4, fade: [10, 15, 6, -100], size: [0.016, 0.42, 0.012], seed: 11 }),
-        createGrass(air, { count: 126000, tile: 104, segs: 2, fade: [34, 52, 14, 9], size: [0.03, 0.46, 0.022], seed: 23 }),
-        createFlowers(air, { count: 33000, tile: 84, fade: [32, 42, 8, -100], seed: 37 }),
-      ];
-      group.add(...vegetation);
-    
-    
+    const needed = Math.max(config.grass, config.flowers);
+    if (needed !== capacity) {
+      for (const layer of vegetation) {
+        group.remove(layer);
+        layer.traverse(mesh => { mesh.geometry?.dispose(); mesh.material?.dispose(); });
+      }
+      capacity = needed;
+      vegetation = capacity ? [
+        createGrass(air, { count: 3000 * capacity, tile: 30, segs: 4, fade: [10, 15, 6, -100], size: [0.016, 0.42, 0.012], seed: 11 }),
+        createGrass(air, { count: 4200 * capacity, tile: 104, segs: 2, fade: [34, 52, 14, 9], size: [0.03, 0.46, 0.022], seed: 23 }),
+        createFlowers(air, { count: 1100 * capacity, tile: 84, fade: [32, 42, 8, -100], seed: 37 }),
+      ] : [];
+      if (capacity) group.add(...vegetation);
     }
-    setVegetationCounts(vegetation, config, 30);
+    if (capacity) setVegetationCounts(vegetation, config, capacity);
   }
   updatePlants(graphics);
 

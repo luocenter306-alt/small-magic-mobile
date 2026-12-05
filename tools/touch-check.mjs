@@ -32,6 +32,12 @@ const read = () => input.read(1 / 60);
 assert(root.hidden, 'controls hidden during loading/title');
 begun = true; tick();
 assert(!root.hidden, 'touch controls appear on the normal URL');
+assert.equal(button('cast').textContent, '');
+for (const type of ['contextmenu','selectstart','dragstart','touchstart']) {
+  const event = new window.Event(type, { cancelable: true, bubbles: true });
+  button('cast').dispatchEvent(event);
+  assert(event.defaultPrevented, type);
+}
 fire(stick, 'pointerdown', 2, 120, 0);
 fire(canvas, 'pointerdown', 3, 300, 200);
 fire(canvas, 'pointermove', 3, 320, 210);

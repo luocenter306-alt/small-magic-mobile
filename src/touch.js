@@ -1,6 +1,6 @@
 import './touch.css';
 
-export function createTouchControls(input, { state, pause, reset, chooseSpell, toggleCamera, isCut, cutAiming, cancel, interrupt, wake, duel = false }) {
+export function createTouchControls(input, { state, pause, reset, chooseSpell, toggleCamera, selectedSpell, isCut, cutAiming, cancel, interrupt, wake, duel = false }) {
   const root = document.createElement('div');
   root.id = 'touch-controls';
   root.setAttribute('aria-label', 'Touch game controls');
@@ -10,7 +10,7 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
       <button type="button" data-hold="dash">${duel ? 'Dash' : 'Dash / sprint'}</button>
       <button type="button" data-hold="jump">Jump</button>
       ${duel ? '<button type="button" data-hold="ward">Ward</button><button type="button" data-hold="frost">Frost</button><button type="button" data-hold="wall">Wall of stone</button><button type="button" data-hold="blast">Explosion</button>' : ''}
-      <button type="button" data-hold="cast" class="touch-cast">${duel ? 'Lightning / fire' : 'Cast'}<br><small>hold to charge</small></button>
+      <button type="button" data-hold="cast" class="touch-cast" aria-label="Cast button" draggable="false"></button>
     </div>
     ${duel ? '' : `<div class="touch-spells">${toggleCamera ? '<button type="button" data-action="camera" aria-pressed="false">Camera</button>' : ''}</div>`}`;
   document.body.append(root);
@@ -30,6 +30,11 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
   const edges = new Set();
   const castTransitions = [];
   const castButton = root.querySelector('[data-hold="cast"]');
+  // iOS can show its callout even when pointerdown was cancelled. Keep the
+  // artwork in CSS and suppress native selection only on this control.
+  for (const type of ['contextmenu','selectstart','dragstart','touchstart']) {
+    castButton.addEventListener(type, event => event.preventDefault(), { passive: false });
+  }
   let armed = false, swipe = null, cutPoint = null;
   const point = e => {
     const r = input.el.getBoundingClientRect();
@@ -114,7 +119,7 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
       button.classList.add('held');
     });
   }
-  const actions = { pause, reset, spells: chooseSpell, camera: toggleCamera, isCut, cutAiming, cancel };
+  const actions = { pause, reset, spells: chooseSpell, camera: toggleCamera, selectedSpell, isCut, cutAiming, cancel };
   for (const button of root.querySelectorAll('[data-action]')) {
     // Use the trusted native click for camera permission, including Safari.
     if (button.dataset.action === 'camera') {
@@ -216,12 +221,18 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
       if (button) button.textContent = value ? 'Close camera' : 'Camera';
     },
   };
-  let wasCut = false;
+  let wasCut = false, lastIcon;
   const sync = () => {
     const cut = Boolean(!duel && isCut?.());
+    const icon = duel ? 'lightning' : (selectedSpell?.() ?? (cut ? 8 : 0)) + 1;
+    if (icon !== lastIcon) {
+      const art = new URL('./ui/' + (icon === 10 ? 5 : icon) + '.webp', document.baseURI);
+      castButton.style.setProperty('--cast-art', 'url("' + art.href + '")');
+      castButton.setAttribute('aria-label', duel ? 'Lightning / fire' : cut ? 'Tap then swipe' : 'Cast; hold for more');
+      lastIcon = icon;
+    }
     if (cut !== wasCut) {
       if (armed || has('cast')) clear();
-      castButton.querySelector('small').textContent = cut ? 'Tap then swipe' : 'hold to charge';
       wasCut = cut;
     }
     const wasVisible = !root.hidden;

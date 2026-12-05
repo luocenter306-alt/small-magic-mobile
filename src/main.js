@@ -755,6 +755,7 @@ if (!capture) {
       pause: () => { if (net?.playing) page('pause'); else setPaused(true); },
       reset: () => { input.touch?.clear(); resetMeadow(); },
       chooseSpell: () => { setPaused(true); page('spells'); },
+      selectedSpell: () => spells?.selected ?? 0,
       cutAiming: () => cleave?.phase === 'aim',
       isCut: () => SPELLS[spells?.selected]?.key === 'cleave',
       toggleCamera: handMode && (() => {
