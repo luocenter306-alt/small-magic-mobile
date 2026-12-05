@@ -55,7 +55,7 @@ export function createPlayerOptions(initial, apply) {
 
   let noticeTimer;
   const syncFullscreen = () => {
-    const active = Boolean(document.fullscreenElement);
+    const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
     fullscreen.textContent = active ? 'Exit fullscreen' : 'Fullscreen';
     fullscreen.setAttribute('aria-pressed', String(active));
     notice.hidden = true;
@@ -63,16 +63,25 @@ export function createPlayerOptions(initial, apply) {
   fullscreen.addEventListener('click', async () => {
     clearTimeout(noticeTimer);
     try {
+      const page = document.documentElement;
       if (document.fullscreenElement) await document.exitFullscreen();
-      else if (document.fullscreenEnabled && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+      else if (document.webkitFullscreenElement) await document.webkitExitFullscreen();
+      else if (page.requestFullscreen && document.fullscreenEnabled !== false) await page.requestFullscreen();
+      else if (page.webkitRequestFullscreen) await page.webkitRequestFullscreen();
       else throw new Error('Fullscreen unavailable');
       syncFullscreen();
     } catch {
+      if (navigator.standalone || globalThis.matchMedia?.('(display-mode: standalone)').matches) {
+        notice.textContent = getLanguage() === 'zh' ? '已在独立窗口运行。' : 'Already running as a web app.';
+      } else if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        notice.textContent = getLanguage() === 'zh' ? '在 Safari 点分享 → 添加到主屏幕。如有“作为网页 App 打开”，请开启。添加后从主屏幕图标启动。' : 'In Safari, tap Share → Add to Home Screen. Enable Open as Web App if shown, then launch from the Home Screen.';
+      }
       notice.hidden = false;
-      noticeTimer = setTimeout(() => { notice.hidden = true; }, 5000);
+      noticeTimer = setTimeout(() => { notice.hidden = true; }, 12000);
     }
   });
   document.addEventListener('fullscreenchange', syncFullscreen);
+  document.addEventListener('webkitfullscreenchange', syncFullscreen);
 
   const close = () => {
     panel.hidden = true;

@@ -182,7 +182,7 @@ class Pool {
   }
 }
 
-export function createFx(air) {
+export function createFx(air, density = () => 100) {
   const U = air.uniforms, light = new Pool(9000, true), soft = new Pool(5000, false), group = new THREE.Group();
   // (what a blast throws, asked for with `quick`: kept apart, because it goes by a clock of its own. A shock's wind is
   // not slowed when the world is: see `update`.)
@@ -196,7 +196,7 @@ export function createFx(air) {
     attract: null,
     get count() { return light.n + soft.n + gale.n; },
     /** One mark. kind: see the head of this file. */
-    spawn(o) { (o.quick ? gale : o.kind === 2 || o.kind === 4 ? soft : light).add(o); },
+    spawn(o) { if (Math.random() * 100 >= density()) return; (o.quick ? gale : o.kind === 2 || o.kind === 4 ? soft : light).add(o); },
     /** dt: the world's time. quick: the time for what was spawned `quick` (the same, unless something has slowed the world that does not slow them). */
     update(dt, quick = dt) { const w = U.uWind.value; light.update(dt, w.x * w.z * 6, w.y * w.z * 6, this.attract); soft.update(dt, w.x * w.z * 6, w.y * w.z * 6, this.attract); gale.update(quick, w.x * w.z * 6, w.y * w.z * 6, this.attract); },
   };

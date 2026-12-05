@@ -54,13 +54,17 @@ Tap **Graphics / 画面** to choose Low, Medium or High. The selection applies i
 
 | Setting | Low | Medium | High |
 | --- | --- | --- | --- |
-| Render scale | 75% | 100% | 100% |
-| Frame-rate limit | 30 FPS | 30 FPS | 30 FPS |
-| Grass / flower density | 20% | 50% | 100% |
-| Shadow map | Off | 1024 | 4096 |
-| MSAA | Off | 2× | 4× |
-| Sun rays | Off | On | On |
-| Bloom | Off | Off | On |
+| Render scale | 40% | 60% | 80% |
+| Maximum landscape resolution | 640×360 | 960×540 | 1280×720 |
+| Particle density | 15% | 30% | 50% |
+| Frame-rate limit | 30 FPS | 45 FPS | 60 FPS |
+| Grass / flower density | 0% | 10% | 30% |
+| Shadow map | Off | Off | 1024 |
+| MSAA | Off | Off | 2× |
+| Sun rays | Off | Off | On |
+| Bloom | Off | Off | Off |
+
+On iPhone, if native fullscreen is unavailable, use Safari → Share → Add to Home Screen and launch the web app from its icon.
 
 Touch devices start on Low. Other devices start on High.
 Render scale applies to the 3D view. Interface controls stay at the browser's normal resolution.

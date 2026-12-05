@@ -84,7 +84,7 @@ addEventListener('error', failed);
 addEventListener('unhandledrejection', failed);
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-const drawRatio = () => capture ? 1 : renderPixelRatio(devicePixelRatio, graphics.scale);
+const drawRatio = () => capture ? 1 : renderPixelRatio(devicePixelRatio, graphics.scale, innerWidth, innerHeight, graphics.height);
 renderer.setPixelRatio(drawRatio());
 renderer.setSize(innerWidth, innerHeight);
 renderer.autoClear = false;
@@ -163,7 +163,7 @@ applyGraphics = () => {
 };
 applyGraphics();
 // magic: what is seen of it in the air, the fire that spreads by itself, and the spells
-const fx = createFx(air);
+const fx = createFx(air, () => graphics.particles);
 scene.add(fx.group);
 // things to break: what is built in the meadow, standing on Patch's destruction physics. Where there is no WebGPU, none.
 // (They are raised before the fire is made: nothing grows through their paving, so nothing burns there.)
@@ -449,13 +449,14 @@ function run() {
   // (stopped with a menu over it, sound goes on: the menu has sounds of its own, and the world is turned down under it)
   if (sound && !capture) { if (going || (menuUp && shown)) sound.wake(); else sound.sleep(); }
   const updateGate = createFrameGate(60);
-  const renderGate = createFrameGate(graphics.fps);
+  let rate = graphics.fps, renderGate = createFrameGate(rate);
   renderer.setAnimationLoop(going ? (now) => {
     if (innerWidth !== fitW || innerHeight !== fitH || renderer.getPixelRatio() !== drawRatio()) fitView();
     if (updateGate(now)) {
       tick(Math.max(0, now - last) / 1000, false);
       last = now;
     }
+    if (rate !== graphics.fps) renderGate = createFrameGate(rate = graphics.fps);
     if (renderGate(now)) renderFrame();
   } : null);
 }

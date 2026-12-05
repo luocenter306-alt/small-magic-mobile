@@ -34,12 +34,18 @@ for (const button of buttons) {
   button.click();
   const preset = button.dataset.preset;
   assert.equal(applied, graphics.PRESETS[preset]);
-  assert.equal(applied.fps, 30);
+  assert.equal(applied.fps, {low:30,medium:45,high:60}[preset]);
   assert.equal(graphics.loadGraphics(), applied, 'preset persists');
   assert.deepEqual(buttons.filter(b => b.getAttribute('aria-pressed') === 'true'), [button]);
 }
 el('graphics-close').click(); assert(el('graphics-panel').hidden);
-assert.equal(graphics.renderPixelRatio(3, graphics.PRESETS.low.scale), 2.25);
+assert.equal(graphics.renderPixelRatio(3, graphics.PRESETS.low.scale), 1.2);
+for (const p of Object.values(graphics.PRESETS)) {
+  for (const [w,h] of [[1920,1080],[1080,1920],[2400,1080]]) {
+    const r = graphics.renderPixelRatio(3,p.scale,w,h,p.height);
+    assert(Math.abs(Math.max(w,h)*r-p.height*16/9)<0.001);
+  }
+}
 for (const preset of Object.values(graphics.PRESETS)) {
   localStorage.setItem('small-magic.graphics', JSON.stringify({ ...preset, scale: 60, fps: 60 }));
   assert.deepEqual(graphics.loadGraphics(), preset, 'saved presets inherit the new defaults');
@@ -51,9 +57,9 @@ for (const legacy of ['null', 'broken-json', '{"grass":35}']) {
 const mesh = (count) => ({ geometry: { isInstancedBufferGeometry: true, instanceCount: count, getAttribute: () => ({ count }) } });
 const grass1=mesh(300000), grass2=mesh(420000), stem=mesh(110000), flower=mesh(110000);
 const layers = [[grass1], [grass2], [stem,flower]].map(list => ({ traverse: (fn) => list.forEach(fn) }));
-graphics.setVegetationCounts(layers, graphics.PRESETS.low); assert.equal(grass1.geometry.instanceCount, 60000); assert.equal(flower.geometry.instanceCount, 22000);
-graphics.setVegetationCounts(layers, graphics.PRESETS.high); assert.equal(grass1.geometry.instanceCount, 300000); assert.equal(stem.geometry.instanceCount, 110000);
-for (const cap of [30, 60]) {
+graphics.setVegetationCounts(layers, graphics.PRESETS.low); assert.equal(grass1.geometry.instanceCount, 0); assert.equal(flower.geometry.instanceCount, 0);
+graphics.setVegetationCounts(layers, graphics.PRESETS.high); assert.equal(grass1.geometry.instanceCount, 90000); assert.equal(stem.geometry.instanceCount, 33000);
+for (const cap of [30, 45, 60]) {
   for (const rate of [30, 60, 90, 120, 144, 240]) {
     const gate = graphics.createFrameGate(cap);
     let count = 0;
@@ -61,5 +67,12 @@ for (const cap of [30, 60]) {
     assert(Math.abs(count - Math.min(rate, cap) * 10) <= 2, `${cap} FPS cap at ${rate} Hz: ${count}`);
   }
 }
+let active = false;
+document.documentElement.webkitRequestFullscreen = () => { active = true; document.webkitFullscreenElement = document.documentElement; };
+document.exitFullscreen = undefined;
+document.webkitExitFullscreen = () => { active = false; document.webkitFullscreenElement = null; };
+document.documentElement.requestFullscreen = undefined;
+el('fullscreen-toggle').click(); await settle(); assert(active);
+el('fullscreen-toggle').click(); await settle(); assert(!active);
 stop(); await window.happyDOM.close();
 console.log('Options checks passed: three translated presets, selection and persistence, saved preset migration, vegetation counts, and frame scheduling.');

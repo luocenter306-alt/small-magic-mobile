@@ -1,8 +1,8 @@
 // Render settings are independent of the gameplay update rate.
 export const PRESETS = {
-  low: { scale: 75, fps: 30, grass: 20, flowers: 20, shadows: 0, samples: 0, rays: false, bloom: false },
-  medium: { scale: 100, fps: 30, grass: 50, flowers: 50, shadows: 1024, samples: 2, rays: true, bloom: false },
-  high: { scale: 100, fps: 30, grass: 100, flowers: 100, shadows: 4096, samples: 4, rays: true, bloom: true },
+  low: { scale: 40, height: 360, particles: 15, fps: 30, grass: 0, flowers: 0, shadows: 0, samples: 0, rays: false, bloom: false },
+  medium: { scale: 60, height: 540, particles: 30, fps: 45, grass: 10, flowers: 10, shadows: 0, samples: 0, rays: false, bloom: false },
+  high: { scale: 80, height: 720, particles: 50, fps: 60, grass: 30, flowers: 30, shadows: 1024, samples: 2, rays: true, bloom: false },
 };
 export const DEFAULT_PRESET = navigator.maxTouchPoints > 0 || globalThis.matchMedia?.('(pointer: coarse)').matches ? 'low' : 'high';
 const detailFields = ['grass', 'flowers', 'shadows', 'samples', 'rays', 'bloom'];
@@ -19,9 +19,9 @@ export function loadGraphics() {
   catch { return PRESETS[DEFAULT_PRESET]; }
 }
 export function saveGraphics(value) { try { localStorage.setItem('small-magic.graphics', JSON.stringify(presetName(value))); } catch {} }
-export function renderPixelRatio(ratio, scale) {
+export function renderPixelRatio(ratio, scale, width = 1, height = 1, cap = Infinity) {
   const native = Number.isFinite(Number(ratio)) && Number(ratio) > 0 ? Number(ratio) : 1;
-  return native * (scale / 100);
+  return Math.min(native * scale / 100, cap / Math.min(width, height), (cap * 16 / 9) / Math.max(width, height));
 }
 
 // Carry the target deadline forward to avoid drifting on displays with uneven refresh intervals.
