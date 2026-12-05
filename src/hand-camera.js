@@ -20,7 +20,7 @@ function loadLibrary(locate) {
   return loadingLibrary;
 }
 
-export function createHandCamera({ onSample, onStop, canTrack, turnHand, isCut, feedback, charge }) {
+export function createHandCamera({ onSample, onStop, canTrack, cancelGesture, isCut, feedback, charge }) {
   const preview = document.createElement('aside');
   preview.id = 'hand-camera';
   preview.hidden = true;
@@ -142,26 +142,31 @@ export function createHandCamera({ onSample, onStop, canTrack, turnHand, isCut, 
       if (active !== session) return;
       const model = session.model = new window.Hands({ locateFile });
       model.setOptions({ maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
-      model.onResults(({ multiHandLandmarks, multiHandedness }) => {
+      model.onResults(({ multiHandLandmarks }) => {
         if (active !== session || !canTrack()) return;
         if (!session.ready) { session.ready = true; guide.hidden = false; }
-        const now = performance.now(), cut = isCut(), side = turnHand();
+        const now = performance.now(), cut = isCut();
         const aspect = video.videoWidth / video.videoHeight || 4 / 3;
-        const {cast:hand,steer} = roles.sample(multiHandLandmarks || [],multiHandedness,side,now,aspect);
-        onSample(hand, now, aspect);
-        const state = feedback(now);
-        overlay.draw(hand, state, charge(), cut, steer);
+        const hands = multiHandLandmarks || [];
+        const {cast:hand,paired,entered} = roles.sample(hands,now,aspect);
+        if (entered) cancelGesture();
+        if (!paired) onSample(hand,now,aspect);
+        const state = paired ? {} : feedback(now);
+        overlay.draw(hands[0],state,paired ? 0 : charge(),cut && !paired,hands[1]);
         const zh = getLanguage() === 'zh';
-        const label = !hand && state.drawing ? (zh ? '保持捏合，回到画面' : 'Return with fingers pinched')
+        const label = paired ? (roles.turn(now)
+          ? (zh ? '双掌移动转向' : 'Move both palms to turn')
+          : (zh ? '双掌张开转向' : 'Open both palms to turn'))
+          : !hand && state.drawing ? (zh ? '保持捏合，回到画面' : 'Return with fingers pinched')
           : state.switching ? (state.switched ? (zh ? '收起剪刀手再切换' : 'Relax before switching again') : (zh ? '保持剪刀手切换' : 'Hold V to switch'))
           : state.released ? (zh ? '已释放' : 'Released')
-          : !hand ? (side === 'left' ? (zh ? '左手转向 · 右手施法' : 'Left turns · Right casts') : (zh ? '右手转向 · 左手施法' : 'Right turns · Left casts'))
+          : !hand ? (zh ? '双掌转向 · 单手施法' : 'Two palms turn · One hand casts')
           : cut && state.drawing ? (zh ? '划线中 · 松指释放' : 'Drawing · Unpinch to release')
           : cut ? (zh ? '捏合划线，松开斩击' : 'Pinch, draw and release')
           : state.charging ? (zh ? '蓄力中 · 握拳释放' : 'Charging · Fist to release')
           : (zh ? '张掌施法 · 剪刀手切换' : 'Palm to cast · V to switch');
         if (status.textContent !== label) show(label);
-        guide.hidden = !cut;
+        guide.hidden = !cut || paired;
       });
       session.pending = model.initialize();
       await session.pending;

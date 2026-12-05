@@ -121,22 +121,25 @@ console.log('Palm, fist-only release and tracking loss passed for ordinary spell
 {
   const roles = createHandRoles();
   const at = (shape,x,y=.62) => shape.map(([a,b])=>({x:x+a*.12,y:y+b*.12}));
-  const left = at(palm,.74), right = at(fist,.25);
-  const L={label:'Right'}, R={label:'Left'};
-  assert.equal(roles.sample([left,right],[L,R],'left',0,1).cast,right);
-  assert.deepEqual(roles.turn(0),[0,0]);
-  assert.equal(roles.sample([right,at(palm,.6,.43)],[R,L],'left',90,1).cast,right);
-  assert(roles.turn(90)[0]>0 && roles.turn(90)[1]<0);
-  assert.equal(roles.sample([right],[L],'left',140,1).cast,right,'ignore transient label reversal');
-  assert.equal(roles.turn(140),undefined);
-  assert.equal(roles.sample([left],[L],'left',200,1).cast,undefined);
-  assert.equal(roles.sample([left,at(palm,.24)],[L,R],'right',280,1).cast,left);
-  roles.sample([at(palm,.37,.76)],[R],'right',360,1);
-  assert(roles.turn(360)[0]<0 && roles.turn(360)[1]>0);
-  assert.equal(roles.turn(620),undefined);
-  roles.sample([right],[R],'right',640,1);
-  assert.equal(roles.turn(640),undefined);
-  console.log('Both hand assignments, changing detection order, direction and tracking loss passed.');
+  const left = at(palm,.74), right = at(palm,.25);
+  assert.equal(roles.sample([left],0,1).cast,left);
+  assert.equal(roles.sample([right],80,1).cast,right);
+  assert.equal(roles.turn(80),undefined);
+  const pair = roles.sample([left,right],150,1);
+  assert(pair.entered && pair.paired && !pair.cast);
+  assert.deepEqual(roles.turn(150),[0,0]);
+  assert(!roles.sample([at(palm,.15,.5),at(palm,.64,.5)],230,1).entered);
+  assert(roles.turn(230)[0]>0 && roles.turn(230)[1]<0);
+  assert.equal(roles.sample([left],290,1).cast,undefined);
+  assert.equal(roles.turn(290),undefined);
+  assert.equal(roles.sample([right],490,1).cast,right);
+  roles.sample([left,right],540,1);
+  assert.deepEqual(roles.turn(540),[0,0]);
+  roles.sample([at(fist,.74),right],610,1);
+  assert.equal(roles.turn(610),undefined);
+  roles.sample([left,right],680,1);
+  assert.equal(roles.turn(940),undefined);
+  console.log('Two-palm steering, either-hand casting and dropout protection passed.');
 }
 
 // Test arbitrary diagonal strokes, including a deliberately wide curve.

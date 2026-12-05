@@ -627,7 +627,7 @@ if (!capture) {
         ...(duel ? [['Duel actions', 'Tap for lightning or hold for fire. Hold Ward or Frost. Tap Wall of stone or Explosion to cast.']] : [['Choose spell', 'Open the list and tap the spell you want']]),
         ...(!duel ? [['Cleave spell', 'Tap Cast, swipe to aim, lift to release'],
         ['Cancel cut button', 'Cancel the current cut'],
-        ['Camera', 'Tap an icon or hold a V sign for the next spell. Use one open palm to turn. With the other hand, open to charge and make a fist to release. For Cleave, pinch and draw.'],
+        ['Camera', 'Tap an icon or hold a V sign for the next spell. Move both open palms to turn. With one hand, open to charge and make a fist to release. For Cleave, pinch and draw.'],
         ['Reset button', 'Reset the meadow']] : []),
         ['Pause button', 'Open the menu; tap Resume to continue'],
         ['Settings menu', 'Adjust sound, music and swipe sensitivity'],
@@ -778,7 +778,7 @@ if (!capture) {
         reset: resetMeadow,
       });
       const camera = createHandCamera({
-        turnHand: () => playerOptions.turnHand,
+        cancelGesture: gestures.clear,
         isCut: () => SPELLS[spells.selected].key === 'cleave',
         feedback: gestures.feedback,
         charge: () => spellCharge,
