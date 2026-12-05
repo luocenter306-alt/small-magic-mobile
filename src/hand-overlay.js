@@ -1,6 +1,6 @@
 // Coordinates come from the unmirrored camera. Mirror once to match the preview.
 const paths = [[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[17,0]];
-const gold = '#ffd76a', red = '#ff3939';
+const gold = '#ffda00', red = '#ff2020';
 const clamp = n => Math.min(1,Math.max(0,n || 0));
 
 export function createHandOverlay(canvas) {
@@ -35,8 +35,8 @@ export function createHandOverlay(canvas) {
       ctx.moveTo(...points[chain[0]]);
       for (let i=1;i<chain.length;i++) ctx.lineTo(...points[chain[i]]);
     }
-    ctx.strokeStyle = '#140e24bb'; ctx.lineWidth = 3.5; ctx.stroke();
-    ctx.strokeStyle = tint; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = '#090611f2'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = tint; ctx.lineWidth = 1.8; ctx.stroke();
     if (cut) {
       ctx.lineWidth = 5;
       const a=points[4], b=points[8], x=(a[0]+b[0])/2, y=(a[1]+b[1])/2;
