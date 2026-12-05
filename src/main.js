@@ -49,7 +49,7 @@ import { createPlayerOptions } from './options.js';
 async function boot() {
 window.bootStatus.stage('正在初始化画面', 'Starting graphics');
 initTranslations();
-const safeStart = new URLSearchParams(location.search).has('safe');
+const safeStart = import.meta.env.VITE_INLINE_LIGHT === "1" || new URLSearchParams(location.search).has('safe');
 let graphics = safeStart ? PRESETS.low : loadGraphics();
 let applyGraphics = () => {};
 const playerOptions = createPlayerOptions(graphics, (next) => { graphics = next; applyGraphics(); });
@@ -167,7 +167,7 @@ scene.add(fx.group);
 // (They are raised before the fire is made: nothing grows through their paving, so nothing burns there.)
 say('Raising the walls');
 await turn();
-const ruin = safeStart || q.has('noruin') || duelling || !navigator.gpu ? null : await optionalResource(import('./ruin.js'), 12000)
+const ruin = import.meta.env.VITE_INLINE_LIGHT === "1" || safeStart || q.has('noruin') || duelling || !navigator.gpu ? null : await optionalResource(import('./ruin.js'), 12000)
   .then(module => module?.createRuin({ air, meadow: world, scene, fx, say, turn })).catch((e) => { console.warn('no buildings:', e); return null; });
 if (ruin) world.blockers = (f) => { ruin.block(f); world.capBlock?.(f); };
 // (no WebGPU, or it failed: the meadow and the spells are all there, the buildings are not, and they are told why)

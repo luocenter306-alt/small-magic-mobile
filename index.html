@@ -170,8 +170,28 @@
         const retry = document.getElementById('boot-retry');
         const detail = document.getElementById('boot-detail');
         let active = true;
-        const stage = (cn, en) => { loading.textContent = zh ? cn : en; };
-        stage('正在下载游戏文件', 'Loading game files');
+        const light = location.pathname.endsWith('/light.html');
+        const retryLight = () => {
+          const url = new URL('light.html', location.href);
+          url.search = location.search;
+          url.searchParams.set('safe', Date.now());
+          url.hash = location.hash;
+          location.replace(url);
+        };
+        let waiting = true;
+        const downloadTimer = light ? null : setTimeout(() => {
+          if (!waiting) return;
+          loading.textContent = zh ? '下载超时，正在切换轻量版' : 'Switching to light mode';
+          retryLight();
+        }, 15000);
+        const stage = (cn, en) => {
+          waiting = false;
+          clearTimeout(downloadTimer);
+          loading.textContent = zh ? cn : en;
+        };
+        loading.textContent = light
+          ? (zh ? '正在载入内置游戏 · 轻量版' : 'Opening built-in game · Light mode')
+          : (zh ? '正在下载游戏，15 秒未启动将切换轻量版' : 'Loading game. Switching to light mode after 15 seconds.');
         const show = message => {
           detail.textContent = (loading.isConnected ? loading.textContent + ' · ' : '') + message;
           help.hidden = false;
@@ -192,10 +212,9 @@
         addEventListener('error', e => {
           if (!active) return;
           if (e.target && e.target.tagName === 'SCRIPT' && e.target.src) {
-            const url = new URL(location.href);
-            if (!url.searchParams.has('refresh')) {
-              url.searchParams.set('refresh', Date.now());
-              location.replace(url);
+            if (!light && waiting) {
+              clearTimeout(downloadTimer);
+              retryLight();
               return;
             }
             fail(zh ? '游戏文件下载失败，请检查网络后重试' : 'Game download failed. Check your connection and retry.');
@@ -206,11 +225,7 @@
           show(zh ? '图形渲染中断，请轻量重试' : 'Graphics interrupted. Retry in light mode.');
         }, true);
         retry.textContent = zh ? '轻量重试（关闭建筑物理）' : 'Retry without building physics';
-        retry.onclick = () => {
-          const url = new URL(location.href);
-          url.searchParams.set('safe', Date.now());
-          location.replace(url);
-        };
+        retry.onclick = retryLight;
       })();
     </script>
     <script type="module" src="/src/main.js"></script>

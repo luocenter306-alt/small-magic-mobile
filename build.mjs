@@ -1,5 +1,6 @@
 // Builds the block's demo into dist/ (index.html at the top) with the files it loads and their licences:
 // `npm install`, then `npm run build`.
+import { build } from 'vite';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,6 +9,36 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.join(here, 'dist');
 execSync(`node "${path.join(here, 'node_modules/vite/bin/vite.js')}" build --config vite.config.mjs`, { cwd: here, stdio: 'inherit' });
+
+// Keep the watchdog independent of external stylesheets, which can delay inline scripts.
+const indexPath = path.join(dist, 'index.html');
+const original = fs.readFileSync(indexPath, 'utf8');
+const cssTag = /<link rel="stylesheet"[^>]*href="\.\/(assets\/[^"]+\.css)"[^>]*>/g;
+const html = original.replace(cssTag, (_, file) => {
+  const css = fs.readFileSync(path.join(dist, file), 'utf8');
+  if (/url\(|<\/style/i.test(css)) throw Error('Check inline CSS paths and escaping');
+  return '<style>' + css + '</style>';
+});
+fs.writeFileSync(indexPath, html);
+
+// A separate classic script needs neither the module download nor module parsing.
+// It runs after the cover and error handler exist, even if decorative images are pending.
+const lightBuild = await build({
+  configFile: path.join(here, 'vite.config.mjs'),
+  define: { 'import.meta.env.VITE_INLINE_LIGHT': JSON.stringify('1') },
+  build: {
+    write: false, copyPublicDir: false, license: false,
+    rolldownOptions: { input: path.join(here, 'src/main.js'), output: { format: 'iife', name: 'SmallMagicLight' } },
+  },
+});
+const chunks = lightBuild.output.filter(item => item.type === 'chunk');
+if (chunks.length !== 1 || chunks[0].imports.length || chunks[0].dynamicImports.length)
+  throw Error('Light startup must be self-contained');
+const entry = /<script type="module"[^>]*src="\.\/assets\/[^"]+\.js"><\/script>/;
+if (!entry.test(html)) throw Error('Game entry missing');
+const code = chunks[0].code.replace(/<\/script/gi, '<\\/script');
+const light = html.replace(entry, '').replace('</body>', () => '<script>' + code + '</script></body>');
+fs.writeFileSync(path.join(dist, 'light.html'), light);
 
 const put = (from, to) => fs.cpSync(path.join(here, from), path.join(dist, to), { recursive: true });
 put('LICENSE', 'LICENSE.txt');
@@ -30,3 +61,5 @@ const walk = (dir) => {
 };
 walk(dist);
 console.log(`dist: ${(bytes / 1048576).toFixed(1)} MB`);
+
+await import('./tools/startup-check.mjs');
