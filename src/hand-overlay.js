@@ -35,10 +35,8 @@ export function createHandOverlay(canvas) {
       ctx.moveTo(...points[chain[0]]);
       for (let i=1;i<chain.length;i++) ctx.lineTo(...points[chain[i]]);
     }
-    ctx.strokeStyle = '#140e24bb'; ctx.lineWidth = 5; ctx.stroke();
-    ctx.strokeStyle = tint; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = '#fff';
-    for (const p of points) { circle(...p,2.25); ctx.fill(); }
+    ctx.strokeStyle = '#140e24bb'; ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.strokeStyle = tint; ctx.lineWidth = 2; ctx.stroke();
     if (cut) {
       ctx.lineWidth = 5;
       const a=points[4], b=points[8], x=(a[0]+b[0])/2, y=(a[1]+b[1])/2;
