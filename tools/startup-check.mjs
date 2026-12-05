@@ -7,7 +7,7 @@ const read = name => readFileSync(new URL('../dist/' + name, import.meta.url), '
 const light = read('light.html');
 assert.doesNotMatch(light, /<script[^>]+src=|<link rel="stylesheet"/i);
 for (const [file, started, expected] of [
-  ['index.html', false, 1], ['index.html', true, 0], ['light.html', false, 0],
+  ['index.html', false, 1], ['index.html', true, 1], ['index.html', 'ready', 0], ['light.html', false, 0],
 ]) {
   const source = [...read(file).matchAll(/<script>([\s\S]*?)<\/script>/g)]
     .find(match => match[1].includes('const downloadTimer'))[1];
@@ -16,12 +16,15 @@ for (const [file, started, expected] of [
   location.replace = url => redirects.push(url);
   runInNewContext(source, {
     URL, location, window, navigator: { language: 'zh' }, addEventListener() {},
-    document: { getElementById: () => ({}), addEventListener() {} },
+    setInterval() {}, clearInterval() {},
+    document: { getElementById: () => ({style:{setProperty(){}}}), addEventListener() {} },
     setTimeout(fn, delay) { timers.set(delay, fn); return delay; },
     clearTimeout(id) { timers.delete(id); },
   });
   if (started) window.bootStatus.stage('初始化', 'Starting');
-  timers.get(15000)?.();
+  if (started === 'ready') window.bootStatus.done();
+  assert.equal(timers.has(15000), false);
+  timers.get(30000)?.();
   assert.equal(redirects.length, expected);
   if (expected) {
     assert.equal(redirects[0].pathname, '/game/light.html');

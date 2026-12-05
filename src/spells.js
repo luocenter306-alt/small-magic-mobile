@@ -34,6 +34,7 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
   const U = air.uniforms, rnd = fx.rnd, cols = SPELLS.map((s) => new THREE.Color(s.colour));
   const dir = V(0, 0, -1), tip = V(0, 0, 0), tmp = V(0, 0, 0), flat = V(0, 0, 0);
   const bolts = [], gusts = [], flash = { x: 0, y: -999, z: 0, power: 0, r: 1, c: [1, 1, 1] }, shock = { x: 0, z: 0, r: 1, power: 0 };
+  let gestureHold = false;
   let selected = 0, down = false, hold = 0, sealPower = 0, cooldown = 0, kick = 0, beamPower = 0, beamKind = 'frost', channel = false, tether = false, leash = false;
   const beamTo = V(0, 0, -1);
   const select = (i) => { if (time && time.phase !== 'idle' && ((i % SPELLS.length) + SPELLS.length) % SPELLS.length !== selected) time.end(); if (channel) { channel = false; blast.cancel(); } if (tether) { tether = false; hole.release(); } if (leash) { leash = false; twister.release(); } cleave?.cancel(); if (giant?.busy && giant.phase !== 'after') giant.clear(); selected = ((i % SPELLS.length) + SPELLS.length) % SPELLS.length; hold = 0; onSelect?.(selected); };
@@ -97,7 +98,7 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
   const api = {
     get selected() { return selected; }, select,
     get cast() { return cast; }, set hear(fn) { heard = fn; },
-    press() { down = true; }, release() { down = false; },
+    press(gesture = false) { gestureHold = gesture; down = true; }, release() { down = false; },
     cancelCast() {
       down = false; hold = 0;
       cleave?.cancel();
@@ -192,8 +193,8 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
             p.y = Math.max(world.ground(p.x, p.z), world.water);
             channel = true; blast.begin(p);
           }
-          if (blast.gather(dt)) { blast.fire(); channel = false; cooldown = 2.5; kick = 1.6; }
-        } else if (channel) { channel = false; blast.cancel(); }
+          if (blast.gather(dt) && !gestureHold) { blast.fire(); channel = false; cooldown = 2.5; kick = 1.6; }
+        } else if (channel) { channel = false; if (gestureHold) { blast.fire(); cooldown = 2.5; kick = 1.6; } else blast.cancel(); }
         if (blast.charge > 0) { power = 2.4 + 0.4 * Math.sin(U.uNow.value * 18); circle = 0.4 + 0.6 * blast.charge; target = blast.centre; seal = blast.charge; U.uSeal.value.z = 4 + 8 * blast.charge; }
         hold = 0;
       } else if (!spell.pour) {

@@ -92,3 +92,54 @@ export function createCleaveGestures({ phase, cancel, reset }) {
 
   return { sample, read, clear };
 }
+
+// Keep the cut's pinch state separate from ordinary spell charging.
+export function createSpellGestures(options) {
+  const cut = createCleaveGestures(options);
+  let key, charging = false, opened, last = -Infinity, closed = 0, until = 0;
+  const wrist = [];
+  function clear() {
+    cut.clear();
+    if (charging) options.cancel();
+    charging = false;
+    opened = undefined;
+    closed = 0;
+    wrist.length = 0;
+    last = -Infinity;
+  }
+  function sync() {
+    const next = options.selected();
+    if (next !== key) { clear(); key = next; }
+  }
+  function sample(hand, now, aspect) {
+    sync();
+    if (key === 'cleave') return cut.sample(hand, now, aspect);
+    if (now - last > 350 && charging) clear();
+    if (!hand || now < until) { opened = undefined; closed = 0; wrist.length = 0; return; }
+    const d = (a,b) => Math.hypot((hand[a].x-hand[b].x)*aspect, hand[a].y-hand[b].y);
+    const size = Math.max(d(0,5), d(5,17));
+    if (size < 0.08) { opened = undefined; closed = 0; wrist.length = 0; return; }
+    last = now;
+    const ratios = [8,12,16,20].map(i => d(i,0)/Math.max(0.001,d(i-2,0)));
+    const palm = ratios.filter(v => v > 1.12).length >= 3 && d(4,8)/size > 0.48;
+    opened = palm ? opened ?? now : undefined;
+    if (!charging && opened !== undefined && now-opened >= 200) charging = true;
+    if (!charging) return;
+    closed = ratios.filter(v => v < 1.02).length >= 3 ? closed+1 : 0;
+    wrist.push({now,y:hand[0].y});
+    while (now-wrist[0].now > 200) wrist.shift();
+    if (closed >= 2 || (wrist.length >= 3 && hand[0].y-wrist[0].y > Math.max(0.16,size*0.9))) {
+      charging = false;
+      clear();
+      until = now+450;
+    }
+  }
+  function read(now, touch) {
+    sync();
+    if (key === 'cleave') return cut.read(now,touch);
+    if (touch) { clear(); until = now+450; return {cast:true}; }
+    if (now-last > 350) clear();
+    return {cast:charging, gesture:charging};
+  }
+  return {sample, read, clear, get charging() { return charging; }};
+}

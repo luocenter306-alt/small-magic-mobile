@@ -16,6 +16,7 @@ export const ZH = {
   'Tap then swipe': '点按后滑动',
   'Tap Cast, swipe to aim, lift to release': '点施法，滑动瞄准，松手释放',
   'Camera': '摄像头', 'Close camera': '关闭摄像头',
+  'Tap a spell. Open your palm to cast, then make a fist or flick down to release. For Cleave, pinch and draw.': '点图标选法术，张掌施法，握拳或下甩释放。斩击时捏合划线，松开释放。',
   'Open palm to aim. Pinch, move, then release to cut. Hold a fist to reset.': '张开手掌瞄准。捏合并移动，松开斩击。握拳重置。',
   'Waiting for camera permission…': '等待摄像头授权…', 'Loading hand tracking…': '正在加载手势识别…',
   'Hand detected': '已识别手势', 'Show one hand': '请将一只手放进画面', 'Open the HTTPS game link to use the camera.': '请打开 HTTPS 版游戏使用摄像头。',

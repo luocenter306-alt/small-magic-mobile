@@ -18,15 +18,16 @@ function loadLibrary(locate) {
   return loadingLibrary;
 }
 
-export function createHandCamera({ onSample, onStop, canTrack }) {
+export function createHandCamera({ onSample, onStop, canTrack, isCut, charging }) {
   const preview = document.createElement('aside');
   preview.id = 'hand-camera';
   preview.hidden = true;
   preview.innerHTML = `<div class="hand-video"><video autoplay muted playsinline></video><span class="hand-dot" hidden></span></div>
-    <p class="hand-status" role="status"></p>
+    <progress hidden max="1" style="width:100%;height:6px;accent-color:#efc174"></progress><p class="hand-status" role="status"></p>
     <p class="hand-guide">Open palm to aim. Pinch, move, then release to cut. Hold a fist to reset.</p>`;
   document.body.append(preview);
   const video = preview.querySelector('video'), status = preview.querySelector('.hand-status');
+  const meter = preview.querySelector('progress');
   const dot = preview.querySelector('.hand-dot');
   const guide = preview.querySelector('.hand-guide');
   video.muted = video.defaultMuted = video.playsInline = true;
@@ -65,6 +66,7 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
         Promise.resolve(session.pending).catch(() => {}).then(() => session.model.close()).catch(() => {});
       }
     }
+    meter.hidden = true;
     video.pause();
     video.srcObject = null;
     dot.hidden = true;
@@ -103,6 +105,7 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
         if (active !== session || !session.preview) return;
         deadline(session, 50000, 'Tracking download timed out. Check your connection and retry.');
         const zh = getLanguage() === 'zh';
+        meter.hidden = false; meter.value = loaded / total;
         const label = attempt ? (zh ? '重试' : 'Retry') : (zh ? '手势模型' : 'Hand model');
         show(label + ' ' + Math.floor(100 * loaded / total) + '% · ' + (loaded / 1048576).toFixed(1) + '/' + (total / 1048576).toFixed(1) + ' MB');
       };
@@ -126,6 +129,7 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
       if (last) progress(last);
       const locateFile = await download;
       if (active !== session) return;
+      meter.hidden = true;
       session.phase = 'init';
       show('Starting hand recognition…');
       deadline(session, 30000, 'Gesture initialization timed out. Retry camera.');
@@ -137,10 +141,13 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
         if (active !== session || !canTrack()) return;
         if (!session.ready) { session.ready = true; guide.hidden = false; }
         const hand = multiHandLandmarks?.[0] ?? null;
-        if (session.detected !== Boolean(hand)) {
-          session.detected = Boolean(hand);
-          show(hand ? 'Hand detected' : 'Show one hand');
-        }
+        const zh = getLanguage() === 'zh';
+        const hint = isCut() ? (zh ? '捏合划线，松开斩击' : 'Pinch, draw and release')
+          : charging() ? (zh ? '施法中 · 握拳或下甩' : 'Casting · Fist or flick down')
+          : (zh ? '张掌施法' : 'Open palm to cast');
+        const label = hand ? hint : (zh ? '请将手放进画面' : 'Show one hand');
+        if (status.textContent !== label) show(label);
+        guide.hidden = !isCut();
         const aspect = video.videoWidth / video.videoHeight || 4 / 3;
         dot.hidden = !hand;
         if (hand) {

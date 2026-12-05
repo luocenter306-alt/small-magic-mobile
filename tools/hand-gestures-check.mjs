@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createCleaveGestures } from '../src/hand-gestures.js';
+import { createCleaveGestures, createSpellGestures } from '../src/hand-gestures.js';
 
 const palm = [[0,0],[-.3,-.15],[-.45,-.4],[-.65,-.72],[-.88,-1.1],[-.3,-.95],[-.35,-1.35],[-.37,-1.6],[-.38,-1.85],[0,-1],[0,-1.45],[0,-1.72],[0,-2],[.25,-.95],[.28,-1.35],[.29,-1.6],[.3,-1.82],[.48,-.85],[.52,-1.20],[.56,-1.37],[.6,-1.52]];
 const fist = [[0,0],[-.3,-.15],[-.45,-.4],[-.35,-.65],[-.1,-.75],[-.3,-.95],[-.38,-1.25],[-.33,-.95],[-.3,-.62],[0,-1],[-.02,-1.3],[-.05,-.98],[-.06,-.64],[.25,-.95],[.25,-1.3],[.24,-.96],[.22,-.62],[.48,-.85],[.48,-1.08],[.46,-.86],[.43,-.62]];
@@ -49,3 +49,23 @@ assert.equal(resets, 2, 'a new fist can reset again');
 next(neutral, .5, true);
 assert.equal(phase, 'aim', 'touch cast is still available');
 console.log('Hand gesture checks passed: stable palm, confirmed pinch, movement, release, tracking loss, fist latch and touch cast.');
+
+for (const key of ['fire','frost','wind','growth','explosion','singularity','tornado','time','colossus']) {
+  let cancelled = 0;
+  const g = createSpellGestures({selected:()=>key,phase:()=> 'idle',cancel:()=>cancelled++});
+  const frame = (shape,t,y=.6) => {
+    g.sample(shape.map(([a,b])=>({x:.5+a*.16,y:y+b*.16})),t,1);
+    return g.read(t,false).cast;
+  };
+  assert.equal(frame(palm,0),false);
+  assert.equal(frame(palm,210),true);
+  assert.equal(frame(fist,260),true);
+  assert.equal(frame(fist,320),false);
+  frame(palm,900); frame(palm,1120); frame(palm,1190,.72);
+  assert.equal(frame(palm,1260,.87),false);
+  assert.equal(cancelled,0);
+  frame(palm,2000); frame(palm,2220);
+  assert.equal(g.read(2600,false).cast,false);
+  assert.equal(cancelled,1);
+}
+console.log('Palm, fist, flick and tracking loss passed for ordinary spells.');

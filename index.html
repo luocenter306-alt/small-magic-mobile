@@ -38,6 +38,13 @@
       #said { position: relative; z-index: 1; margin: 2.6vh 0 0 0.6vh; min-height: 48px; }
       #loading, #begin { font-size: 1.6vh; letter-spacing: 0.34em; text-transform: uppercase; opacity: 0.8; text-shadow: 0 0.2vh 1.2vh rgba(10, 7, 22, 0.9); }
       #begin { position: relative; touch-action: manipulation; opacity: 1; animation: breathe 2.6s ease-in-out infinite; }
+      #boot-meter { width:min(46vh,62vw); margin-top:12px; font:13px system-ui; color:#ffe9b4; }
+      #boot-track { height:4px; margin-top:7px; overflow:hidden; border-radius:8px; background:#fff2; }
+      #boot-fill { height:100%; width:var(--step,12%); background:#d9ac62; transition:width .4s; }
+      #boot-fill::after { content:''; display:block; height:100%; background:linear-gradient(90deg,transparent,#fff7cf,transparent); animation:glow-run 1.4s infinite; }
+      @keyframes glow-run { from { transform:translateX(-100%) } to { transform:translateX(100%) } }
+      @media(prefers-reduced-motion:reduce) { #boot-fill::after { animation:none } }
+      #loading { font-size:clamp(13px,1.8vh,18px); letter-spacing:.08em; }
       #loading.failed { opacity: 1; }
       #note { position: absolute; left: 9.7vh; bottom: 4.4vh; font-size: 1.4vh; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.6; }
       /* The title: the meadow itself, alive, and over its left side the game's name and one line of choices (menu.js).
@@ -138,7 +145,7 @@
       <div id="front">
         <span class="logo" role="img" aria-label="Small Magic"></span>
         <div id="sigil"></div>
-        <div id="said"><span id="loading">Loading game files</span><button id="begin" type="button" hidden>Tap to begin</button></div>
+        <div id="said"><span id="loading">Loading game files</span><div id="boot-meter" data-no-translate><span id="boot-clock"></span><div id="boot-track"><div id="boot-fill"></div></div></div><button id="begin" type="button" hidden>Tap to begin</button></div>
       </div>
       <div id="note" hidden></div>
     </div>
@@ -178,34 +185,58 @@
           url.hash = location.hash;
           location.replace(url);
         };
-        let waiting = true;
+        let waiting = true, step = 1;
+        const meter = document.getElementById('boot-meter');
+        const clock = document.getElementById('boot-clock');
+        const started = Date.now();
+        const names = zh ? ['下载游戏','初始化画面','生成草地','准备建筑物理','绘制首帧'] : ['Download','Graphics','Meadow','Building physics','First frame'];
+        function paint() {
+          clock.textContent = step + '/5 · ' + names[step-1] + ' · ' + Math.floor((Date.now()-started)/1000) + 's';
+          if (step > 1) meter.style.setProperty('--step', (step*18-6) + '%');
+        }
+        function advance(n) { step = Math.max(step,n); paint(); }
+        paint();
+        const pulse = setInterval(paint, 500);
         const downloadTimer = light ? null : setTimeout(() => {
-          if (!waiting) return;
-          loading.textContent = zh ? '下载超时，正在切换轻量版' : 'Switching to light mode';
+          if (!active) return;
+          loading.textContent = zh ? '启动超时，正在切换轻量版' : 'Switching to light mode';
           retryLight();
-        }, 15000);
+        }, 30000);
         const stage = (cn, en) => {
           waiting = false;
-          clearTimeout(downloadTimer);
+          advance(2);
           loading.textContent = zh ? cn : en;
         };
         loading.textContent = light
           ? (zh ? '正在载入内置游戏 · 轻量版' : 'Opening built-in game · Light mode')
-          : (zh ? '正在下载游戏，15 秒未启动将切换轻量版' : 'Loading game. Switching to light mode after 15 seconds.');
+          : (zh ? '正在下载游戏，30 秒未就绪将切换轻量版' : 'Loading game. Switching to light mode after 30 seconds.');
         const show = message => {
           detail.textContent = (loading.isConnected ? loading.textContent + ' · ' : '') + message;
           help.hidden = false;
         };
         const timer = setTimeout(() => {
           if (active && help.hidden) show(zh ? '加载较慢，可以继续等待或轻量重试' : 'Still loading. Wait or retry in light mode.');
-        }, 20000);
+        }, light ? 30000 : 31000);
         const fail = error => {
           if (!active) return;
           console.error(error);
           show(String(error && error.message || error).slice(0, 220));
         };
-        window.bootStatus = { stage, fail, done() {
+        window.bootStatus = { stage, advance, fail,
+          download(received, total) {
+            const fraction = Math.min(1, received / total);
+            loading.textContent = (zh ? '下载游戏 ' : 'Downloading ') + Math.floor(fraction * 100) + '%';
+            meter.style.setProperty('--step', (3 + fraction * 24) + '%');
+          },
+          downloadFailed(error) {
+            if (active && waiting && !light) retryLight();
+            else fail(error);
+          },
+          done() {
           active = false;
+          clearTimeout(downloadTimer);
+          clearInterval(pulse);
+          meter.hidden = true;
           clearTimeout(timer);
           help.hidden = true;
         }};
@@ -224,7 +255,7 @@
         document.addEventListener('webglcontextlost', () => {
           show(zh ? '图形渲染中断，请轻量重试' : 'Graphics interrupted. Retry in light mode.');
         }, true);
-        retry.textContent = zh ? '轻量重试（关闭建筑物理）' : 'Retry without building physics';
+        retry.textContent = zh ? '轻量重试（保留建筑破坏）' : 'Retry in light mode';
         retry.onclick = retryLight;
       })();
     </script>

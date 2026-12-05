@@ -19,6 +19,7 @@ export default {
     { find: /^three\/webgpu$/, replacement: `${here}src/physics/three-webgpu-shim.js` },
   ] },
   build: {
+    rolldownOptions: { output: { codeSplitting: false } },
     target: ['es2020', 'safari15'],
     outDir: `${here}dist`,
     emptyOutDir: true,

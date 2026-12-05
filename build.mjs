@@ -19,7 +19,7 @@ const html = original.replace(cssTag, (_, file) => {
   if (/url\(|<\/style/i.test(css)) throw Error('Check inline CSS paths and escaping');
   return '<style>' + css + '</style>';
 });
-fs.writeFileSync(indexPath, html);
+
 
 // A separate classic script needs neither the module download nor module parsing.
 // It runs after the cover and error handler exist, even if decorative images are pending.
@@ -36,6 +36,31 @@ if (chunks.length !== 1 || chunks[0].imports.length || chunks[0].dynamicImports.
   throw Error('Light startup must be self-contained');
 const entry = /<script type="module"[^>]*src="\.\/assets\/[^"]+\.js"><\/script>/;
 if (!entry.test(html)) throw Error('Game entry missing');
+// The normal build has one ES module. Count decoded stream bytes against its
+// build size (HTTP Content-Length can instead describe the compressed transfer).
+const src = html.match(entry)[0].match(/src="([^"]+)"/)[1];
+const size = fs.statSync(path.join(dist, src)).size;
+const loader = `<script>
+(async () => {
+  const response = await fetch(${JSON.stringify(src)});
+  if (!response.ok) throw Error('HTTP ' + response.status);
+  const buffers = [];
+  let received = 0;
+  if (response.body && response.body.getReader) {
+    const reader = response.body.getReader();
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      buffers.push(part.value);
+      received += part.value.byteLength;
+      window.bootStatus.download(received, ${size});
+    }
+  } else buffers.push(await response.arrayBuffer());
+  const url = URL.createObjectURL(new Blob(buffers, {type:'text/javascript'}));
+  try { await import(url); } finally { URL.revokeObjectURL(url); }
+})().catch(window.bootStatus.downloadFailed);
+</script>`;
+fs.writeFileSync(indexPath, html.replace(entry, '').replace('</body>', () => loader + '</body>'));
 const code = chunks[0].code.replace(/<\/script/gi, '<\\/script');
 const light = html.replace(entry, '').replace('</body>', () => '<script>' + code + '</script></body>');
 fs.writeFileSync(path.join(dist, 'light.html'), light);

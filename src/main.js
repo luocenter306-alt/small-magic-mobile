@@ -21,7 +21,8 @@ import { Walker } from './player.js';
 import { Input } from './input.js';
 import { createTouchControls } from './touch.js';
 import { createHandCamera } from './hand-camera.js';
-import { createCleaveGestures } from './hand-gestures.js';
+import { createMobileRuin } from './mobile-ruin.js';
+import { createSpellGestures } from './hand-gestures.js';
 import { createFx } from './fx.js';
 import { createFire } from './fire.js';
 import { createFlames } from './flames.js';
@@ -116,6 +117,7 @@ addEventListener('resize', fitView);
 const scene = new THREE.Scene();
 lap('start');
 const air = createAir();
+window.bootStatus.advance(3);
 const world = await createWorld({ air, renderer, scene, say, turn, graphics });
 const camera = new THREE.PerspectiveCamera(world.fov, innerWidth / innerHeight, 0.12, world.far);
 fitting.push(() => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
@@ -165,13 +167,16 @@ const fx = createFx(air, () => graphics.particles);
 scene.add(fx.group);
 // things to break: what is built in the meadow, standing on Patch's destruction physics. Where there is no WebGPU, none.
 // (They are raised before the fire is made: nothing grows through their paving, so nothing burns there.)
+window.bootStatus.advance(4);
 say('Raising the walls');
 await turn();
-const ruin = import.meta.env.VITE_INLINE_LIGHT === "1" || safeStart || q.has('noruin') || duelling || !navigator.gpu ? null : await optionalResource(import('./ruin.js'), 12000)
-  .then(module => module?.createRuin({ air, meadow: world, scene, fx, say, turn })).catch((e) => { console.warn('no buildings:', e); return null; });
+const buildings = !q.has('noruin') && !duelling;
+// The recovery page uses built-in physics even if GPU initialization stalled.
+let ruin = import.meta.env.VITE_INLINE_LIGHT !== "1" && buildings && navigator.gpu ? await optionalResource(import('./ruin.js'), 12000)
+  .then(module => module?.createRuin({ air, meadow: world, scene, fx, say, turn }))
+  .catch(error => { console.warn('Using mobile physics', error); return null; }) : null;
+if (buildings && !ruin) ruin = createMobileRuin(world, scene);
 if (ruin) world.blockers = (f) => { ruin.block(f); world.capBlock?.(f); };
-// (no WebGPU, or it failed: the meadow and the spells are all there, the buildings are not, and they are told why)
-else if (!safeStart && !q.has('noruin') && !duelling) lack(navigator.gpu ? 'Building physics unavailable' : 'No buildings here: this browser has no WebGPU');
 lap('ruin');
 const flames = createFlames(air);
 scene.add(flames.mesh);
@@ -290,7 +295,7 @@ function tick(dt, draw = true) {
   }
   if (inp.view && me) third = !third;
   duel?.shape(inp);
-  if (inp.cast != null && spells) { if (inp.cast !== casting) { casting = inp.cast; if (casting) spells.press(); else spells.release(); } if (inp.spell) spells.select(spells.selected + inp.spell); }
+  if (inp.cast != null && spells) { if (inp.cast !== casting) { casting = inp.cast; if (casting) spells.press(Boolean(handMode?.gestures.charging)); else spells.release(); } if (inp.spell) spells.select(spells.selected + inp.spell); }
   if (inp.any) sound?.wake();
   if (inp.reset && !deaf) resetMeadow();
   // (while the Cleave is drawn the look moves its brush, and the view holds still)
@@ -398,6 +403,7 @@ const lab = window.lab = {
 };
 void head;
 
+window.bootStatus.advance(5);
 say('Letting the light in');
 await turn();
 if (!capture && !safeStart) await Promise.race([post.compile(scene, camera, staff), new Promise(resolve => setTimeout(resolve, 12000))]);
@@ -472,6 +478,7 @@ if (!capture) {
   // (stopped, the menu is over it: to carry on, to see the controls, to change a setting, or to leave)
   const setPaused = (v) => {
     if (!begun || testing || v === paused || (v && net?.playing)) return;
+    if (v) handMode?.gestures.clear();
     paused = v;
     if (menu) { menuUp = v; sound?.dull(v); if (v) page('pause'); else shut(); }
     run();
@@ -573,7 +580,7 @@ if (!capture) {
         ...(duel ? [['Duel actions', 'Tap for lightning or hold for fire. Hold Ward or Frost. Tap Wall of stone or Explosion to cast.']] : [['Choose spell', 'Open the list and tap the spell you want']]),
         ...(!duel ? [['Cleave spell', 'Tap Cast, swipe to aim, lift to release'],
         ['Cancel cut button', 'Cancel the current cut'],
-        ['Camera', 'Open palm to aim. Pinch, move, then release to cut. Hold a fist to reset.'],
+        ['Camera', 'Tap a spell. Open your palm to cast, then make a fist or flick down to release. For Cleave, pinch and draw.'],
         ['Reset button', 'Reset the meadow']] : []),
         ['Pause button', 'Open the menu; tap Resume to continue'],
         ['Settings menu', 'Adjust sound, music and swipe sensitivity'],
@@ -635,7 +642,7 @@ if (!capture) {
       else if (act === 'sandbox') { const u = new URL(location.href); u.searchParams.set('sandbox', ''); location.href = u.toString().replace('sandbox=', 'sandbox'); }
       else if (act === 'pick') pickRules(l.rules);
       else if (act === 'select-spell') {
-        if (SPELLS[l.option].key !== 'cleave') handMode?.camera.stop();
+        handMode?.gestures.clear();
         spells.select(l.option);
         setPaused(false);
       }
@@ -709,12 +716,15 @@ if (!capture) {
   if (!testing) {
     begin.addEventListener('click', start);
     if (spells && cleave) {
-      const gestures = createCleaveGestures({
+      const gestures = createSpellGestures({
+        selected: () => SPELLS[spells.selected].key,
         phase: () => cleave.phase,
         cancel: () => { spells.cancelCast(); casting = false; },
         reset: resetMeadow,
       });
       const camera = createHandCamera({
+        isCut: () => SPELLS[spells.selected].key === 'cleave',
+        charging: () => gestures.charging,
         onSample: gestures.sample,
         onStop: () => { gestures.clear(); input.touch?.cameraActive(false); },
         canTrack: () => begun && !paused && !deaf && shown,
@@ -727,7 +737,6 @@ if (!capture) {
       const index = Number(button.dataset.spell);
       input.touch?.clear();
       handMode?.gestures.clear();
-      if (SPELLS[index].key !== 'cleave') handMode?.camera.stop();
       spells.cancelCast();
       casting = false;
       spells.select(index);
@@ -743,8 +752,7 @@ if (!capture) {
         const camera = handMode.camera;
         if (camera.active) { camera.stop(); return; }
         input.touch.clear();
-        const cleaveIndex = SPELLS.findIndex(spell => spell.key === 'cleave');
-        if (spells.selected !== cleaveIndex) spells.select(cleaveIndex);
+        spells.cancelCast(); casting = false;
         input.touch.cameraActive(true);
         camera.start().finally(() => input.touch.cameraActive(camera.active));
       }),
