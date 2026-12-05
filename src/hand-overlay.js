@@ -28,7 +28,7 @@ export function createHandOverlay(canvas) {
     ctx.clearRect(0,0,W,H);
     const points = hand.map(p => [(1-p.x)*W,p.y*H]);
     const power = clamp(charge);
-    const tint = state.released ? red : gold;
+    const tint = state.released && !state.charging && !state.drawing ? red : gold;
     ctx.lineCap = ctx.lineJoin = 'round';
     ctx.beginPath();
     for (const chain of paths) {

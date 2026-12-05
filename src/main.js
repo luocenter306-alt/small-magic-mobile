@@ -290,6 +290,15 @@ function tick(dt, draw = true) {
   if (!deaf && inp.cutPoint) cleave?.point(...inp.cutPoint);
   if (!deaf && handMode?.camera.active) {
     const gesture = handMode.gestures.read(performance.now(), inp.cast);
+    if (gesture.next && !duel) {
+      spells.cancelCast();
+      casting = false;
+      spells.select(spells.selected + 1);
+    }
+    if (gesture.turn && !inp.look.x && !inp.look.y) {
+      inp.look.x = gesture.turn[0] * dt;
+      inp.look.y = gesture.turn[1] * dt;
+    }
     inp.cast = gesture.cast;
     if (gesture.point) {
       cleave.point(...gesture.point, true);
@@ -616,7 +625,7 @@ if (!capture) {
         ...(duel ? [['Duel actions', 'Tap for lightning or hold for fire. Hold Ward or Frost. Tap Wall of stone or Explosion to cast.']] : [['Choose spell', 'Open the list and tap the spell you want']]),
         ...(!duel ? [['Cleave spell', 'Tap Cast, swipe to aim, lift to release'],
         ['Cancel cut button', 'Cancel the current cut'],
-        ['Camera', 'Tap a spell. Open your palm to cast, then make a fist or flick down to release. For Cleave, pinch and draw.'],
+        ['Camera', 'Tap an icon or hold a V sign for the next spell. Open your palm to charge, move it to turn, centre it to stop, and make a fist to release. For Cleave, pinch and draw.'],
         ['Reset button', 'Reset the meadow']] : []),
         ['Pause button', 'Open the menu; tap Resume to continue'],
         ['Settings menu', 'Adjust sound, music and swipe sensitivity'],

@@ -128,7 +128,9 @@ export function createSpellGestures(options) {
   const cut = createCleaveGestures(options);
   let pose, releasedUntil = 0;
   let key, charging = false, opened, last = -Infinity, closed = 0, until = 0;
-  const wrist = [];
+  let turn, scissorsSince, awaySince, switched = false, pending = false, lastSample = -Infinity;
+  // Angular speed grows gradually outside the centre of the mirrored preview.
+  const axis = v => Math.abs(v) <= .085 ? 0 : Math.sign(v) * Math.min(1, (Math.abs(v)-.085)/.29) ** 1.4;
   function clear() {
     cut.clear();
     pose = undefined; releasedUntil = 0;
@@ -136,7 +138,9 @@ export function createSpellGestures(options) {
     charging = false;
     opened = undefined;
     closed = 0;
-    wrist.length = 0;
+    turn = scissorsSince = awaySince = undefined;
+    pending = false;
+    lastSample = -Infinity;
     last = -Infinity;
   }
   function sync() {
@@ -145,37 +149,63 @@ export function createSpellGestures(options) {
   }
   function sample(hand, now, aspect) {
     sync();
-    if (key === 'cleave') return cut.sample(hand, now, aspect);
-    if (now - last > 350 && charging) clear();
-    pose = undefined;
-    if (!hand || now < until) { opened = undefined; closed = 0; wrist.length = 0; return; }
+    const cutting = key === 'cleave';
+    if (!cutting && now-last > 350 && charging) clear();
+    if (now-lastSample > 300) scissorsSince = undefined;
+    lastSample = now;
     const d = (a,b) => Math.hypot((hand[a].x-hand[b].x)*aspect, hand[a].y-hand[b].y);
-    const size = Math.max(d(0,5), d(5,17));
-    if (size < 0.08) { opened = undefined; closed = 0; wrist.length = 0; return; }
+    const size = hand ? Math.max(d(0,5),d(5,17)) : 0;
+    const ratios = size >= .08 ? [8,12,16,20].map(i => d(i,0)/Math.max(.001,d(i-2,0))) : [];
+    const scissors = ratios[0] > 1.12 && ratios[1] > 1.12 && ratios[2] < 1.04 && ratios[3] < 1.04
+      && d(8,12) > size*.28 && d(4,8) > size*.45;
+    if (now-awaySince >= 160) switched = false;
+    if (scissors) {
+      awaySince = undefined;
+      if (cutting && ['draw','strike'].includes(options.phase())) switched = true;
+      scissorsSince ??= now;
+      if (!switched && now-scissorsSince >= 350) pending = switched = true;
+    } else {
+      scissorsSince = undefined;
+      awaySince ??= now;
+      pending = false;
+    }
+    if (cutting) return cut.sample(hand,now,aspect);
+    pose = undefined;
+    if (!ratios.length || now < until) { opened = turn = undefined; closed = 0; return; }
     last = now;
-    const ratios = [8,12,16,20].map(i => d(i,0)/Math.max(0.001,d(i-2,0)));
     const palm = ratios.filter(v => v > 1.12).length >= 3 && d(4,8)/size > 0.48;
     pose = ratios.filter(v => v < 1.02).length >= 3 ? 'fist' : palm ? 'palm' : 'open';
+    if (palm) releasedUntil = 0;
     opened = palm ? opened ?? now : undefined;
     if (!charging && opened !== undefined && now-opened >= 200) charging = true;
+    if (!charging || !palm) turn = undefined;
+    else {
+      const centre = k => (hand[0][k]+hand[5][k]+hand[9][k]+hand[13][k]+hand[17][k])/5;
+      const target = [axis(.5-centre('x'))*1.65, axis(centre('y')-.52)*1.05];
+      turn = target.map((v,i) => v && turn ? turn[i]*.35+v*.65 : v);
+    }
     if (!charging) return;
-    closed = ratios.filter(v => v < 1.02).length >= 3 ? closed+1 : 0;
-    wrist.push({now,y:hand[0].y});
-    while (now-wrist[0].now > 200) wrist.shift();
-    if (closed >= 2 || (wrist.length >= 3 && hand[0].y-wrist[0].y > Math.max(0.16,size*0.9))) {
+    closed = pose === 'fist' ? closed+1 : 0;
+    if (closed >= 2) {
       charging = false;
       clear();
-      releasedUntil = until = now+450;
+      releasedUntil = now+250;
     }
   }
   function read(now, touch) {
     sync();
+    if (touch || now-lastSample >= 300) pending = false;
+    if (pending) {
+      clear();
+      return {cast:false, next:true};
+    }
     if (key === 'cleave') return cut.read(now,touch);
     if (touch) { clear(); until = now+450; return {cast:true}; }
     if (now-last > 350 && (charging || opened !== undefined)) clear();
-    return {cast:charging, gesture:charging};
+    return {cast:charging, gesture:charging, turn:now-last < 220 ? turn : undefined};
   }
   return {sample, read, clear, get charging() { return charging; }, feedback(now) {
+    if (scissorsSince !== undefined && options.phase() !== 'draw' && options.phase() !== 'strike') return {switching:true, switched, held:(now-scissorsSince)/350};
     if (key === 'cleave') return cut.feedback(now);
     return {pose, charging, released:now < releasedUntil, held:opened === undefined || charging ? 0 : (now-opened)/200};
   }};

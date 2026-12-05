@@ -81,13 +81,44 @@ for (const key of ['fire','frost','wind','growth','explosion','singularity','tor
   assert.equal(frame(fist,320),false);
   assert.equal(g.feedback(340).released,true);
   frame(palm,900); frame(palm,1120); frame(palm,1190,.72);
-  assert.equal(frame(palm,1260,.87),false);
+  assert.equal(frame(palm,1260,.87),true,'downward motion keeps charging');
+  assert.equal(g.feedback(1260).released,false);
+  assert.equal(frame(fist,1320),true);
+  assert.equal(frame(fist,1380),false);
+  assert.equal(frame(palm,1430),false);
+  assert.equal(g.feedback(1430).released,false,'new palm ends the red flash');
   assert.equal(cancelled,0);
   frame(palm,2000); frame(palm,2220);
   assert.equal(g.read(2600,false).cast,false);
   assert.equal(cancelled,1);
 }
-console.log('Palm, fist, flick and tracking loss passed for ordinary spells.');
+console.log('Palm, fist-only release and tracking loss passed for ordinary spells.');
+
+{
+  let key = 'fire', cancelled = 0;
+  const g = createSpellGestures({selected:()=>key,phase:()=> 'idle',cancel:()=>cancelled++});
+  const v = palm.map((p,i)=>i>=13 ? fist[i] : p);
+  const frame = (shape,t,x=.5,y=.65) => {
+    g.sample(shape?.map(([a,b])=>({x:x+a*.16,y:y+b*.16})),t,1);
+    return g.read(t,false);
+  };
+  frame(palm,0);
+  assert(frame(palm,210,.25,.45).turn.every((v,i)=>i ? v<0 : v>0));
+  assert.deepEqual(frame(palm,260).turn,[0,0]);
+  const left = frame(palm,320,.77,.84);
+  assert(left.turn[0]<0 && left.turn[1]>0 && left.cast);
+  assert.equal(frame(null,360).turn,undefined);
+  assert(!frame(v,420).next);
+  assert(!frame(v,620).next);
+  assert(frame(v,800).next);
+  assert.equal(cancelled,1,'switch cancels charge without releasing');
+  key = 'cleave';
+  for(let t=850;t<=1500;t+=50) assert(!frame(v,t).next,'one switch per V');
+  frame(neutral,1600);
+  frame(v,1810); frame(v,2010);
+  assert(frame(v,2200).next,'can switch away from Cleave');
+  console.log('Palm steering, centre, tracking loss and V switching passed.');
+}
 
 // Test arbitrary diagonal strokes, including a deliberately wide curve.
 const normal = new Vector3(1,1,0).normalize();

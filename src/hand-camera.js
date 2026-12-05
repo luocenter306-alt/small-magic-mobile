@@ -149,12 +149,13 @@ export function createHandCamera({ onSample, onStop, canTrack, isCut, feedback, 
         overlay.draw(hand, state, charge(), cut);
         const zh = getLanguage() === 'zh';
         const label = !hand && state.drawing ? (zh ? '保持捏合，回到画面' : 'Return with fingers pinched')
+          : state.switching ? (state.switched ? (zh ? '收起剪刀手再切换' : 'Relax before switching again') : (zh ? '保持剪刀手切换' : 'Hold V to switch'))
           : state.released ? (zh ? '已释放' : 'Released')
           : !hand ? (zh ? '请将手放进画面' : 'Show one hand')
           : cut && state.drawing ? (zh ? '划线中 · 松指释放' : 'Drawing · Unpinch to release')
           : cut ? (zh ? '捏合划线，松开斩击' : 'Pinch, draw and release')
-          : state.charging ? (zh ? '施法中 · 握拳或下甩' : 'Casting · Fist or flick down')
-          : (zh ? '张掌施法' : 'Open palm to cast');
+          : state.charging ? (zh ? '蓄力中 · 移掌转向，握拳释放' : 'Move to aim · Fist to release')
+          : (zh ? '张掌施法 · 剪刀手切换' : 'Palm to cast · V to switch');
         if (status.textContent !== label) show(label);
         guide.hidden = !cut;
       });
