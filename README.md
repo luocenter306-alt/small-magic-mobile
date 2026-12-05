@@ -5,7 +5,7 @@ engine: three.js
 
 # Small Magic
 
-[进入手机版游戏](https://luocenter306-alt.github.io/small-magic-mobile/)
+[进入手机版游戏](https://luocenter306-alt.github.io/small-magic-mobile/) · [直接进入轻量版](https://luocenter306-alt.github.io/small-magic-mobile/light.html)
 
 ## 手机版优化内容
 
@@ -28,5 +28,6 @@ engine: three.js
 
 Touchscreen edition of **Small Magic by Blendi / Patch**, based on the MIT-licensed v2.2.1 release.
 [Original game](https://patch.gg/play/blendi/small-magic) · [Upstream source](https://git.patch.gg/blendi/small-magic) · [Upstream touchscreen version](https://LouisYang841.github.io/small-magic-touch/)
+
 
 本仓库仅发布手机版游戏和运行资源，开发源码单独维护。原作署名及许可见 [CREDITS](CREDITS.md) 和 [LICENSE](LICENSE.txt)。
