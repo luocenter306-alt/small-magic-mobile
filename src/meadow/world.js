@@ -848,8 +848,11 @@ export async function createWorld({ air, scene, say, turn, graphics }) {
     ground, colliders, home: HOME, edge: EDGE, water: WATER, trees, paint,
     setGraphics(config) {
       updatePlants(config);
-      lamp.castShadow = Boolean(config.shadows);
-      const size = config.shadows || 512;
+      this.setShadows(config.shadows);
+    },
+    setShadows(shadows) {
+      lamp.castShadow = Boolean(shadows);
+      const size = shadows || 512;
       if (lamp.shadow.mapSize.x !== size) {
         lamp.shadow.map?.dispose(); lamp.shadow.map = null;
         lamp.shadow.mapPass?.dispose(); lamp.shadow.mapPass = null;

@@ -101,3 +101,30 @@ for (let i=1;i<=30;i++) monitor(6000+i*100);
 assert.equal(warnings,0);
 for (let i=31;i<=100;i++) monitor(6000+i*100);
 assert.equal(warnings,1);
+
+for (const preset of Object.values(graphics.PRESETS)) {
+  let now = 0, shadows = preset.shadows;
+  const sample = graphics.adaptiveResolution(preset.fps, 1, null, {
+    current: shadows, maximum: shadows, apply(size) { shadows = size; },
+  });
+  sample(now);
+  function windows(count, interval) {
+    let resolution;
+    for (let i=0; i<count*1500/interval; i++) resolution = sample(now+=interval);
+    return [resolution, shadows];
+  }
+  if (!preset.shadows) {
+    windows(3,100);
+    assert.deepEqual(windows(40,15), [1,0]);
+    continue;
+  }
+  assert.deepEqual(windows(1,50), [1,1024]);
+  assert.deepEqual(windows(1,50), [1,0]);
+  assert.deepEqual(windows(1,50), [.8,0]);
+  assert.deepEqual(windows(4,15), [.9,0]);
+  assert.deepEqual(windows(4,15), [1,0]);
+  assert.deepEqual(windows(7,15), [1,0]);
+  assert.deepEqual(windows(1,15), [1,1024]);
+  assert.deepEqual(windows(8,15), [1,2048]);
+}
+console.log('Shadow-first reduction, resolution-first recovery and preset limits passed.');

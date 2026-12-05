@@ -47,7 +47,9 @@ export function setVegetationCounts(layers, config, capacity = 100) {
 
 // Measure presented frames, independent of simulation ticks. Drop quickly under
 // sustained load and require several healthy windows before increasing resolution.
-export function adaptiveResolution(target, initial = 1, onSlow) {
+export function adaptiveResolution(target, initial = 1, onSlow, shadowControl) {
+  let shadows = shadowControl?.current ?? 0;
+  const ceiling = shadowControl?.maximum ?? 0;
   let level = Math.round(initial * 10), start, previous, frames = 0, healthy = 0, slow = 0;
   return now => {
     if (start === undefined || now - previous > 2000 || now < previous) {
@@ -63,9 +65,23 @@ export function adaptiveResolution(target, initial = 1, onSlow) {
       // Ignore brief stalls and stable 30 FPS on displays capped by power saving.
       slow = frames * 1000 / elapsed < Math.min(29, target * .76) ? slow + 1 : 0;
       if (slow === 3) onSlow?.();
-      if (ratio < .83) level = Math.max(6, level - (ratio < .58 ? 2 : 1));
+      // Measure the effect of each shadow change before reducing clarity.
+      if (ratio < .83) {
+        if (shadows) {
+          shadows = shadows > 1024 ? 1024 : 0;
+          shadowControl.apply(shadows);
+        } else level = Math.max(6, level - (ratio < .58 ? 2 : 1));
+      }
       healthy = ratio >= .95 ? healthy + 1 : 0;
-      if (healthy >= 4) { level = Math.min(10, level + 1); healthy = 0; }
+      if (level < 10 && healthy >= 4) {
+        level++;
+        healthy = 0;
+      } else if (level === 10 && shadows < ceiling && healthy >= 8) {
+        // Wait longer before restoring expensive shadows to avoid flicker.
+        shadows = shadows ? ceiling : Math.min(1024, ceiling);
+        shadowControl.apply(shadows);
+        healthy = 0;
+      }
       start = now;
       frames = 0;
     }

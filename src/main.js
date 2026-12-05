@@ -83,7 +83,7 @@ const titleEye = { position: new THREE.Vector3(), target: new THREE.Vector3() };
 const say = (text) => { told = Math.min(0.95, told + 0.1); if (loading) loading.textContent = text; bar?.style.setProperty('--p', told); };
 const turn = () => new Promise((resolve) => setTimeout(resolve, 0));
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-let resolution = 1;
+let resolution = 1, shadows = graphics.shadows;
 const drawRatio = () => capture ? 1 : resolution * renderPixelRatio(devicePixelRatio, graphics.scale, innerWidth, innerHeight, graphics.height);
 renderer.setPixelRatio(drawRatio());
 renderer.setSize(innerWidth, innerHeight);
@@ -157,7 +157,8 @@ const input = new Input(renderer.domElement);
 const post = createPage(renderer, graphics);
 applyGraphics = () => {
   resolution = 1;
-  renderer.shadowMap.enabled = Boolean(graphics.shadows);
+  shadows = graphics.shadows;
+  renderer.shadowMap.enabled = Boolean(shadows);
   world.setGraphics(graphics);
   post.setGraphics(graphics);
   fitView();
@@ -451,6 +452,17 @@ for (let i = 0; i < (capture ? 3 : safeStart ? 1 : graphics === PRESETS.low ? 2 
 world.warm?.(false);
 lap('first frames');
 
+function createQualityMonitor() {
+  return adaptiveResolution(graphics.fps, resolution, warnAboutLag, {
+    current: shadows,
+    maximum: graphics.shadows,
+    apply(size) {
+      shadows = size;
+      renderer.shadowMap.enabled = Boolean(size);
+      world.setShadows(size);
+    },
+  });
+}
 let warnedAboutLag = false;
 function warnAboutLag() {
   if (warnedAboutLag) return;
@@ -460,8 +472,8 @@ function warnAboutLag() {
   note.setAttribute('role', 'status');
   const zh = getLanguage() === 'zh';
   note.textContent = graphics === PRESETS.low
-    ? (zh ? '帧率偏低，已降低分辨率。若仍卡顿，可暂时关闭摄像头。' : 'Low frame rate. Resolution reduced. Try turning off the camera.')
-    : (zh ? '帧率偏低，已降低分辨率。若仍卡顿，可在「画质」中调低一档。' : 'Low frame rate. Resolution reduced. Try a lower Graphics preset.');
+    ? (zh ? '帧率偏低，已自动调整画质。若仍卡顿，可暂时关闭摄像头。' : 'Low frame rate. Graphics adjusted. Try turning off the camera.')
+    : (zh ? '帧率偏低，已自动调整画质。若仍卡顿，可在「画质」中调低一档。' : 'Low frame rate. Graphics adjusted. Try a lower Graphics preset.');
   document.body.append(note);
   setTimeout(() => note.remove(), 5000);
 }
@@ -474,7 +486,7 @@ function run() {
   if (sound && !capture) { if (going || (menuUp && shown)) sound.wake(); else sound.sleep(); }
   const updateGate = createFrameGate(60);
   let rate = graphics.fps, renderGate = createFrameGate(rate);
-  let preset = graphics, adapt = adaptiveResolution(rate, resolution, warnAboutLag);
+  let preset = graphics, adapt = createQualityMonitor();
   renderer.setAnimationLoop(going ? (now) => {
     if (innerWidth !== fitW || innerHeight !== fitH || renderer.getPixelRatio() !== drawRatio()) fitView();
     if (updateGate(now)) {
@@ -484,7 +496,7 @@ function run() {
     if (preset !== graphics) {
       preset = graphics;
       renderGate = createFrameGate(rate = graphics.fps);
-      adapt = adaptiveResolution(rate, resolution, warnAboutLag);
+      adapt = createQualityMonitor();
     }
     if (renderGate(now)) {
       renderFrame();
