@@ -21,6 +21,13 @@ export function createPlayerOptions(initial, apply) {
         <button type="button" data-preset="high">High</button>
         <button type="button" data-preset="ultra">Ultra</button>
       </div>
+      <div class="hand-settings">
+        <label for="turn-hand">Hand controls</label>
+        <select id="turn-hand"><option value="left">Left turns, right casts</option><option value="right">Right turns, left casts</option></select>
+        <label for="turn-speed">Turn sensitivity</label>
+        <div><input id="turn-speed" type="range" min="25" max="250" step="5" value="100"><output for="turn-speed" id="turn-value"></output></div>
+        <small>Open your steering palm, then move it to turn. Relax to stop.</small>
+      </div>
     </section>`;
   document.body.append(root);
   const panel = root.querySelector('#graphics-panel');
@@ -30,7 +37,21 @@ export function createPlayerOptions(initial, apply) {
   const notice = root.querySelector('#fullscreen-notice');
   const presets = [...root.querySelectorAll('[data-preset]')];
   const backdrop = root.querySelector('#graphics-backdrop');
-  const api = { onOpen: null, onClose: null, get isOpen() { return !panel.hidden; } };
+  const hand = root.querySelector('#turn-hand'), speed = root.querySelector('#turn-speed');
+  const value = root.querySelector('#turn-value');
+  try {
+    hand.value = localStorage.getItem('magic.turnHand') === 'right' ? 'right' : 'left';
+    const saved = Number(localStorage.getItem('magic.turnSpeed'));
+    if (saved >= 25 && saved <= 250) speed.value = String(saved);
+  } catch {}
+  const displaySpeed = () => { value.textContent = speed.value + '%'; };
+  displaySpeed();
+  hand.addEventListener('change', () => { try { localStorage.setItem('magic.turnHand',hand.value); } catch {} });
+  speed.addEventListener('input', () => {
+    displaySpeed();
+    try { localStorage.setItem('magic.turnSpeed',speed.value); } catch {}
+  });
+  const api = { get turnHand() { return hand.value; }, get turnSpeed() { return Number(speed.value)/100; }, onOpen: null, onClose: null, get isOpen() { return !panel.hidden; } };
 
   const draw = () => {
     for (const button of presets) button.setAttribute('aria-pressed', String(button.dataset.preset === selected));

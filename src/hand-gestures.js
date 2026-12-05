@@ -128,9 +128,7 @@ export function createSpellGestures(options) {
   const cut = createCleaveGestures(options);
   let pose, releasedUntil = 0;
   let key, charging = false, opened, last = -Infinity, closed = 0, until = 0;
-  let turn, scissorsSince, awaySince, switched = false, pending = false, lastSample = -Infinity;
-  // Angular speed grows gradually outside the centre of the mirrored preview.
-  const axis = v => Math.abs(v) <= .085 ? 0 : Math.sign(v) * Math.min(1, (Math.abs(v)-.085)/.29) ** 1.4;
+  let scissorsSince, awaySince, switched = false, pending = false, lastSample = -Infinity;
   function clear() {
     cut.clear();
     pose = undefined; releasedUntil = 0;
@@ -138,7 +136,7 @@ export function createSpellGestures(options) {
     charging = false;
     opened = undefined;
     closed = 0;
-    turn = scissorsSince = awaySince = undefined;
+    scissorsSince = awaySince = undefined;
     pending = false;
     lastSample = -Infinity;
     last = -Infinity;
@@ -171,19 +169,13 @@ export function createSpellGestures(options) {
     }
     if (cutting) return cut.sample(hand,now,aspect);
     pose = undefined;
-    if (!ratios.length || now < until) { opened = turn = undefined; closed = 0; return; }
+    if (!ratios.length || now < until) { opened = undefined; closed = 0; return; }
     last = now;
     const palm = ratios.filter(v => v > 1.12).length >= 3 && d(4,8)/size > 0.48;
     pose = ratios.filter(v => v < 1.02).length >= 3 ? 'fist' : palm ? 'palm' : 'open';
     if (palm) releasedUntil = 0;
     opened = palm ? opened ?? now : undefined;
     if (!charging && opened !== undefined && now-opened >= 200) charging = true;
-    if (!charging || !palm) turn = undefined;
-    else {
-      const centre = k => (hand[0][k]+hand[5][k]+hand[9][k]+hand[13][k]+hand[17][k])/5;
-      const target = [axis(.5-centre('x'))*1.65, axis(centre('y')-.52)*1.05];
-      turn = target.map((v,i) => v && turn ? turn[i]*.35+v*.65 : v);
-    }
     if (!charging) return;
     closed = pose === 'fist' ? closed+1 : 0;
     if (closed >= 2) {
@@ -202,7 +194,7 @@ export function createSpellGestures(options) {
     if (key === 'cleave') return cut.read(now,touch);
     if (touch) { clear(); until = now+450; return {cast:true}; }
     if (now-last > 350 && (charging || opened !== undefined)) clear();
-    return {cast:charging, gesture:charging, turn:now-last < 220 ? turn : undefined};
+    return {cast:charging, gesture:charging};
   }
   return {sample, read, clear, get charging() { return charging; }, feedback(now) {
     if (scissorsSince !== undefined && options.phase() !== 'draw' && options.phase() !== 'strike') return {switching:true, switched, held:(now-scissorsSince)/350};

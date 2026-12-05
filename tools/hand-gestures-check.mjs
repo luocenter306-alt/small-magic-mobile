@@ -1,3 +1,4 @@
+import {createHandRoles} from '../src/hand-roles.js';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { guideStroke } from '../src/cleave.js';
@@ -103,10 +104,7 @@ console.log('Palm, fist-only release and tracking loss passed for ordinary spell
     return g.read(t,false);
   };
   frame(palm,0);
-  assert(frame(palm,210,.25,.45).turn.every((v,i)=>i ? v<0 : v>0));
-  assert.deepEqual(frame(palm,260).turn,[0,0]);
-  const left = frame(palm,320,.77,.84);
-  assert(left.turn[0]<0 && left.turn[1]>0 && left.cast);
+  assert(frame(palm,210).cast);
   assert.equal(frame(null,360).turn,undefined);
   assert(!frame(v,420).next);
   assert(!frame(v,620).next);
@@ -118,6 +116,27 @@ console.log('Palm, fist-only release and tracking loss passed for ordinary spell
   frame(v,1810); frame(v,2010);
   assert(frame(v,2200).next,'can switch away from Cleave');
   console.log('Palm steering, centre, tracking loss and V switching passed.');
+}
+
+{
+  const roles = createHandRoles();
+  const at = (shape,x,y=.62) => shape.map(([a,b])=>({x:x+a*.12,y:y+b*.12}));
+  const left = at(palm,.74), right = at(fist,.25);
+  const L={label:'Right'}, R={label:'Left'};
+  assert.equal(roles.sample([left,right],[L,R],'left',0,1).cast,right);
+  assert.deepEqual(roles.turn(0),[0,0]);
+  assert.equal(roles.sample([right,at(palm,.6,.43)],[R,L],'left',90,1).cast,right);
+  assert(roles.turn(90)[0]>0 && roles.turn(90)[1]<0);
+  assert.equal(roles.sample([right],[L],'left',140,1).cast,right,'ignore transient label reversal');
+  assert.equal(roles.turn(140),undefined);
+  assert.equal(roles.sample([left],[L],'left',200,1).cast,undefined);
+  assert.equal(roles.sample([left,at(palm,.24)],[L,R],'right',280,1).cast,left);
+  roles.sample([at(palm,.37,.76)],[R],'right',360,1);
+  assert(roles.turn(360)[0]<0 && roles.turn(360)[1]>0);
+  assert.equal(roles.turn(620),undefined);
+  roles.sample([right],[R],'right',640,1);
+  assert.equal(roles.turn(640),undefined);
+  console.log('Both hand assignments, changing detection order, direction and tracking loss passed.');
 }
 
 // Test arbitrary diagonal strokes, including a deliberately wide curve.

@@ -1,3 +1,4 @@
+import { createHandRoles } from './hand-roles.js';
 import './hand-camera.css';
 import { createHandOverlay } from './hand-overlay.js';
 
@@ -19,7 +20,7 @@ function loadLibrary(locate) {
   return loadingLibrary;
 }
 
-export function createHandCamera({ onSample, onStop, canTrack, isCut, feedback, charge }) {
+export function createHandCamera({ onSample, onStop, canTrack, turnHand, isCut, feedback, charge }) {
   const preview = document.createElement('aside');
   preview.id = 'hand-camera';
   preview.hidden = true;
@@ -29,6 +30,7 @@ export function createHandCamera({ onSample, onStop, canTrack, isCut, feedback, 
   document.body.append(preview);
   const video = preview.querySelector('video'), status = preview.querySelector('.hand-status');
   const meter = preview.querySelector('progress');
+  const roles = createHandRoles();
   const overlay = createHandOverlay(preview.querySelector('.hand-skeleton'));
   const guide = preview.querySelector('.hand-guide');
   video.muted = video.defaultMuted = video.playsInline = true;
@@ -70,6 +72,7 @@ export function createHandCamera({ onSample, onStop, canTrack, isCut, feedback, 
     meter.hidden = true;
     video.pause();
     video.srcObject = null;
+    roles.clear();
     overlay.clear();
     preview.hidden = true;
     if (session) onStop();
@@ -138,23 +141,24 @@ export function createHandCamera({ onSample, onStop, canTrack, isCut, feedback, 
       await loadLibrary(locateFile);
       if (active !== session) return;
       const model = session.model = new window.Hands({ locateFile });
-      model.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
-      model.onResults(({ multiHandLandmarks }) => {
+      model.setOptions({ maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
+      model.onResults(({ multiHandLandmarks, multiHandedness }) => {
         if (active !== session || !canTrack()) return;
         if (!session.ready) { session.ready = true; guide.hidden = false; }
-        const hand = multiHandLandmarks?.[0] ?? null;
-        const now = performance.now(), cut = isCut();
-        onSample(hand, now, video.videoWidth / video.videoHeight || 4 / 3);
+        const now = performance.now(), cut = isCut(), side = turnHand();
+        const aspect = video.videoWidth / video.videoHeight || 4 / 3;
+        const {cast:hand,steer} = roles.sample(multiHandLandmarks || [],multiHandedness,side,now,aspect);
+        onSample(hand, now, aspect);
         const state = feedback(now);
-        overlay.draw(hand, state, charge(), cut);
+        overlay.draw(hand, state, charge(), cut, steer);
         const zh = getLanguage() === 'zh';
         const label = !hand && state.drawing ? (zh ? '保持捏合，回到画面' : 'Return with fingers pinched')
           : state.switching ? (state.switched ? (zh ? '收起剪刀手再切换' : 'Relax before switching again') : (zh ? '保持剪刀手切换' : 'Hold V to switch'))
           : state.released ? (zh ? '已释放' : 'Released')
-          : !hand ? (zh ? '请将手放进画面' : 'Show one hand')
+          : !hand ? (side === 'left' ? (zh ? '左手转向 · 右手施法' : 'Left turns · Right casts') : (zh ? '右手转向 · 左手施法' : 'Right turns · Left casts'))
           : cut && state.drawing ? (zh ? '划线中 · 松指释放' : 'Drawing · Unpinch to release')
           : cut ? (zh ? '捏合划线，松开斩击' : 'Pinch, draw and release')
-          : state.charging ? (zh ? '蓄力中 · 移掌转向，握拳释放' : 'Move to aim · Fist to release')
+          : state.charging ? (zh ? '蓄力中 · 握拳释放' : 'Charging · Fist to release')
           : (zh ? '张掌施法 · 剪刀手切换' : 'Palm to cast · V to switch');
         if (status.textContent !== label) show(label);
         guide.hidden = !cut;
@@ -202,5 +206,5 @@ export function createHandCamera({ onSample, onStop, canTrack, isCut, feedback, 
     }
   }
 
-  return { start, stop, get active() { return Boolean(active); }, get starting() { return Boolean(active && !active.ready); } };
+  return { start, stop, turn:roles.turn, resetTurn:roles.clear, get active() { return Boolean(active); }, get starting() { return Boolean(active && !active.ready); } };
 }

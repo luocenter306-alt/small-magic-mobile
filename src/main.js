@@ -288,6 +288,7 @@ function tick(dt, draw = true) {
   const inp = input.read(dt);
   if (deaf) { inp.move.x = inp.move.y = 0; inp.look.x = inp.look.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.cast = null; inp.spell = 0; inp.zoom = 0; inp.duel = null; inp.view = false; }
   if (!deaf && inp.cutPoint) cleave?.point(...inp.cutPoint);
+  let handTurn;
   if (!deaf && handMode?.camera.active) {
     const gesture = handMode.gestures.read(performance.now(), inp.cast);
     if (gesture.next && !duel) {
@@ -295,10 +296,7 @@ function tick(dt, draw = true) {
       casting = false;
       spells.select(spells.selected + 1);
     }
-    if (gesture.turn && !inp.look.x && !inp.look.y) {
-      inp.look.x = gesture.turn[0] * dt;
-      inp.look.y = gesture.turn[1] * dt;
-    }
+    if (!inp.look.x && !inp.look.y && !inp.cast) handTurn = handMode.camera.turn(performance.now());
     inp.cast = gesture.cast;
     if (gesture.point) {
       cleave.point(...gesture.point, true);
@@ -313,6 +311,10 @@ function tick(dt, draw = true) {
   // (while the Cleave is drawn the look moves its brush, and the view holds still)
 
   if (cleave?.steer(inp.look.x, inp.look.y)) { inp.look.x = 0; inp.look.y = 0; inp.move.x = 0; inp.move.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.dash = false; inp.spell = 0; }
+  if (handTurn && cleave?.phase !== 'draw' && cleave?.phase !== 'strike') {
+    inp.look.x += handTurn[0] * dt * playerOptions.turnSpeed;
+    inp.look.y += handTurn[1] * dt * playerOptions.turnSpeed;
+  }
   if (cutTip) cutTip.hidden = cleave?.phase !== 'aim';
   // (while the giant stands they stand where they are, and turn: he turns with them)
   if (giant?.locked) { inp.move.x = 0; inp.move.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.dash = false; inp.spell = 0; }
@@ -625,7 +627,7 @@ if (!capture) {
         ...(duel ? [['Duel actions', 'Tap for lightning or hold for fire. Hold Ward or Frost. Tap Wall of stone or Explosion to cast.']] : [['Choose spell', 'Open the list and tap the spell you want']]),
         ...(!duel ? [['Cleave spell', 'Tap Cast, swipe to aim, lift to release'],
         ['Cancel cut button', 'Cancel the current cut'],
-        ['Camera', 'Tap an icon or hold a V sign for the next spell. Open your palm to charge, move it to turn, centre it to stop, and make a fist to release. For Cleave, pinch and draw.'],
+        ['Camera', 'Tap an icon or hold a V sign for the next spell. Use one open palm to turn. With the other hand, open to charge and make a fist to release. For Cleave, pinch and draw.'],
         ['Reset button', 'Reset the meadow']] : []),
         ['Pause button', 'Open the menu; tap Resume to continue'],
         ['Settings menu', 'Adjust sound, music and swipe sensitivity'],
@@ -753,7 +755,7 @@ if (!capture) {
     if (!shown) { handMode?.camera.stop(); setPaused(true); }
     run();
   };
-  addEventListener('blur', () => { if (!handMode?.camera.starting) setPaused(true); });
+  addEventListener('blur', () => { if (!playerOptions.isOpen && !handMode?.camera.starting) setPaused(true); });
   portrait.addEventListener('change', syncVisibility);
   document.addEventListener('visibilitychange', syncVisibility);
   addEventListener('pagehide', () => handMode?.camera.stop());
@@ -762,6 +764,7 @@ if (!capture) {
   playerOptions.onOpen = () => {
     input.touch?.clear();
     handMode?.gestures.clear();
+    handMode?.camera.resetTurn();
     run();
   };
   playerOptions.onClose = run;
@@ -775,6 +778,7 @@ if (!capture) {
         reset: resetMeadow,
       });
       const camera = createHandCamera({
+        turnHand: () => playerOptions.turnHand,
         isCut: () => SPELLS[spells.selected].key === 'cleave',
         feedback: gestures.feedback,
         charge: () => spellCharge,

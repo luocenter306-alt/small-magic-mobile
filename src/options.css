@@ -50,3 +50,10 @@ body.touch #spells {
   color: #fff1cf; background: #191323ed; font: 14px/1.45 system-ui, sans-serif;
   pointer-events: none; text-align: center;
 }
+
+.hand-settings { margin-top: 14px; padding-top: 12px; border-top: 1px solid #f1d9a43d; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 6px 12px; align-items: center; }
+.hand-settings select { width: 100%; min-height: 40px; border: 1px solid #f1d9a488; border-radius: 8px; background: #20182e; color: inherit; font: inherit; padding: 4px; }
+.hand-settings div { display: flex; align-items: center; gap: 8px; }
+.hand-settings input { flex: 1; min-width: 0; height: 38px; accent-color: #eab65c; touch-action: none; }
+.hand-settings output { min-width: 4em; text-align: right; }
+.hand-settings small { grid-column: 1 / -1; color: #e4d5b8; }

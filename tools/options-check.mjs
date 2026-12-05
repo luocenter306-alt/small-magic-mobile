@@ -17,6 +17,17 @@ let applied = null, opens = 0, closes = 0;
 const api = createPlayerOptions(graphics.PRESETS.high, (config) => { applied = config; }); api.onOpen = () => opens++; api.onClose = () => closes++;
 const settle = async () => { await new Promise(resolve => setTimeout(resolve, 0)); };
 const el = (id) => document.getElementById(id);
+assert.equal(api.turnHand,'left');
+assert.equal(api.turnSpeed,1);
+el('turn-hand').value = 'right';
+el('turn-hand').dispatchEvent(new window.Event('change'));
+el('turn-speed').value = '175';
+el('turn-speed').dispatchEvent(new window.Event('input'));
+assert.equal(api.turnSpeed,1.75);
+assert.equal(api.turnHand,'right');
+assert.equal(localStorage.getItem('magic.turnHand'),'right');
+assert.equal(localStorage.getItem('magic.turnSpeed'),'175');
+assert.equal(el('turn-value').textContent,'175%');
 const buttons = [...el('graphics-panel').querySelectorAll('[data-preset]')];
 setLanguage(getLanguage() === 'en' ? 'zh' : 'en'); await settle();
 assert.equal(getLanguage(), 'zh'); assert.equal(document.documentElement.lang, 'zh-CN');
@@ -28,7 +39,7 @@ el('spell').textContent = 'Cleave'; await settle(); assert.equal(el('spell').tex
 setLanguage(getLanguage() === 'en' ? 'zh' : 'en'); await settle(); assert.equal(el('spell').textContent, 'Cleave');
 assert.equal(el('graphics-open').textContent, 'Graphics');
 assert.deepEqual(buttons.map(button => button.textContent), ['Low', 'Medium', 'High', 'Ultra']);
-assert.equal(el('graphics-panel').querySelectorAll('select, input').length, 0);
+assert.equal(el('graphics-panel').querySelectorAll('.graphics-presets select, .graphics-presets input').length, 0);
 el('graphics-open').click(); assert.equal(opens, 1); assert(!el('graphics-panel').hidden);
 for (const button of buttons) {
   if (!api.isOpen) el('graphics-open').click();
