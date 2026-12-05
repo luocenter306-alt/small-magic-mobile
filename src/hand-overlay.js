@@ -28,7 +28,7 @@ export function createHandOverlay(canvas) {
     ctx.clearRect(0,0,W,H);
     const points = hand.map(p => [(1-p.x)*W,p.y*H]);
     const power = clamp(charge);
-    const tint = state.charging || state.drawing ? red : gold;
+    const tint = state.released ? red : gold;
     ctx.lineCap = ctx.lineJoin = 'round';
     ctx.beginPath();
     for (const chain of paths) {
@@ -38,7 +38,7 @@ export function createHandOverlay(canvas) {
     ctx.strokeStyle = '#140e24bb'; ctx.lineWidth = 5; ctx.stroke();
     ctx.strokeStyle = tint; ctx.lineWidth = 3; ctx.stroke();
     ctx.fillStyle = '#fff';
-    for (const p of points) { circle(...p,3.5); ctx.fill(); }
+    for (const p of points) { circle(...p,2.25); ctx.fill(); }
     if (cut) {
       ctx.lineWidth = 5;
       const a=points[4], b=points[8], x=(a[0]+b[0])/2, y=(a[1]+b[1])/2;
