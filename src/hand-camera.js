@@ -1,4 +1,5 @@
 import './hand-camera.css';
+import { createHandOverlay } from './hand-overlay.js';
 
 import { loadHands } from './hand-download.js';
 import { getLanguage } from './i18n.js';
@@ -18,17 +19,17 @@ function loadLibrary(locate) {
   return loadingLibrary;
 }
 
-export function createHandCamera({ onSample, onStop, canTrack, isCut, charging }) {
+export function createHandCamera({ onSample, onStop, canTrack, isCut, feedback, charge }) {
   const preview = document.createElement('aside');
   preview.id = 'hand-camera';
   preview.hidden = true;
-  preview.innerHTML = `<div class="hand-video"><video autoplay muted playsinline></video><span class="hand-dot" hidden></span></div>
+  preview.innerHTML = `<div class="hand-video"><video autoplay muted playsinline></video><canvas class="hand-skeleton" width="320" height="200" aria-hidden="true" hidden></canvas></div>
     <progress hidden max="1" style="width:100%;height:6px;accent-color:#efc174"></progress><p class="hand-status" role="status"></p>
     <p class="hand-guide">Open palm to aim. Pinch, move, then release to cut. Hold a fist to reset.</p>`;
   document.body.append(preview);
   const video = preview.querySelector('video'), status = preview.querySelector('.hand-status');
   const meter = preview.querySelector('progress');
-  const dot = preview.querySelector('.hand-dot');
+  const overlay = createHandOverlay(preview.querySelector('.hand-skeleton'));
   const guide = preview.querySelector('.hand-guide');
   video.muted = video.defaultMuted = video.playsInline = true;
   video.setAttribute('webkit-playsinline', '');
@@ -69,7 +70,7 @@ export function createHandCamera({ onSample, onStop, canTrack, isCut, charging }
     meter.hidden = true;
     video.pause();
     video.srcObject = null;
-    dot.hidden = true;
+    overlay.clear();
     preview.hidden = true;
     if (session) onStop();
   }
@@ -142,20 +143,20 @@ export function createHandCamera({ onSample, onStop, canTrack, isCut, charging }
         if (active !== session || !canTrack()) return;
         if (!session.ready) { session.ready = true; guide.hidden = false; }
         const hand = multiHandLandmarks?.[0] ?? null;
+        const now = performance.now(), cut = isCut();
+        onSample(hand, now, video.videoWidth / video.videoHeight || 4 / 3);
+        const state = feedback(now);
+        overlay.draw(hand, state, charge(), cut);
         const zh = getLanguage() === 'zh';
-        const hint = isCut() ? (zh ? '捏合划线，松开斩击' : 'Pinch, draw and release')
-          : charging() ? (zh ? '施法中 · 握拳或下甩' : 'Casting · Fist or flick down')
+        const label = !hand && state.drawing ? (zh ? '保持捏合，回到画面' : 'Return with fingers pinched')
+          : state.released ? (zh ? '已释放' : 'Released')
+          : !hand ? (zh ? '请将手放进画面' : 'Show one hand')
+          : cut && state.drawing ? (zh ? '划线中 · 松指释放' : 'Drawing · Unpinch to release')
+          : cut ? (zh ? '捏合划线，松开斩击' : 'Pinch, draw and release')
+          : state.charging ? (zh ? '施法中 · 握拳或下甩' : 'Casting · Fist or flick down')
           : (zh ? '张掌施法' : 'Open palm to cast');
-        const label = hand ? hint : (zh ? '请将手放进画面' : 'Show one hand');
         if (status.textContent !== label) show(label);
-        guide.hidden = !isCut();
-        const aspect = video.videoWidth / video.videoHeight || 4 / 3;
-        dot.hidden = !hand;
-        if (hand) {
-          dot.style.left = ((1 - hand[8].x) * 100) + '%';
-          dot.style.top = (hand[8].y * 100) + '%';
-        }
-        onSample(hand, performance.now(), aspect);
+        guide.hidden = !cut;
       });
       session.pending = model.initialize();
       await session.pending;
@@ -168,7 +169,7 @@ export function createHandCamera({ onSample, onStop, canTrack, isCut, charging }
         session.raf = requestAnimationFrame(tick);
         if (!canTrack()) { clearTimeout(session.timer); session.timer = null; return; }
         if (!session.timer) deadline(session, 15000, 'No camera frames. Tap Retry camera.');
-        if (busy || video.readyState < 2 || !video.videoWidth || now - sentAt < 66 || video.currentTime === lastFrame) return;
+        if (busy || video.readyState < 2 || !video.videoWidth || now - sentAt < (isCut() ? 40 : 66) || video.currentTime === lastFrame) return;
         sentAt = now;
         lastFrame = video.currentTime;
         busy = true;

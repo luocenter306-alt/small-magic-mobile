@@ -220,7 +220,7 @@ if (duel) document.getElementById('spells').hidden = true;
 // The one clock. Everything that moves is a function of it; `pace` is how fast it runs (1 as a rule).
 const clock = { pace: 1 };
 let casting = false;
-let handMode;
+let handMode, spellCharge = 0;
 let free = null;
 let shaking = 0;
 const blastAt = new THREE.Vector3(), behind = new THREE.Vector3(), anchor = new THREE.Vector3(), eyeAt = { position: new THREE.Vector3() };
@@ -364,7 +364,7 @@ function tick(dt, draw = true) {
   duel?.update(dt * pace);
   sound?.update(dt, { blast, hole, twister, time, ruin, camera, fire, cast: duel ? duel.cast : spells?.cast, theirs: duel?.theirs, world, walker });
   // (the rim of the spell in hand fills as it is gathered, and stands full while it is poured or held open)
-  if (spells) { const c = spells.cast; spellsBar.charge(time.phase !== 'idle' ? time.left : c.holding ? c.charge : blast.charge > 0 ? blast.charge : cleave?.charge > 0 ? cleave.charge : giant?.charge > 0 ? giant.charge : c.pour || hole.phase === 'open' || twister.phase === 'gather' || twister.phase === 'live' ? 1 : 0); }
+  if (spells) { const c = spells.cast; spellCharge = time.phase !== 'idle' ? time.left : c.holding ? c.charge : blast.charge > 0 ? blast.charge : cleave?.charge > 0 ? cleave.charge : giant?.charge > 0 ? giant.charge : c.pour || hole.phase === 'open' || twister.phase === 'gather' || twister.phase === 'live' ? 1 : 0; spellsBar.charge(spellCharge); }
   if (draw) renderFrame();
 }
 
@@ -733,7 +733,8 @@ if (!capture) {
       });
       const camera = createHandCamera({
         isCut: () => SPELLS[spells.selected].key === 'cleave',
-        charging: () => gestures.charging,
+        feedback: gestures.feedback,
+        charge: () => spellCharge,
         onSample: gestures.sample,
         onStop: () => { gestures.clear(); input.touch?.cameraActive(false); },
         canTrack: () => begun && !paused && !deaf && shown,

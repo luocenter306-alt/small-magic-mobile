@@ -39,7 +39,7 @@ try {
   });
   const click = selector => page.locator(selector).evaluate(button => button.click());
   const camera = '[data-action=camera]';
-  const detected = () => page.locator('.hand-dot:not([hidden])').waitFor({ timeout: 60000 });
+  const detected = () => page.locator('.hand-skeleton:not([hidden])').waitFor({ timeout: 60000 });
   async function start() {
     await page.goto(url);
     await page.waitForFunction(() => window.lab?.ready, null, { timeout: 60000 });
@@ -70,6 +70,10 @@ try {
   requests = [];
   await click('#hand-camera button:not(.dismiss-error)');
   await detected();
+  assert.ok(await page.locator('.hand-skeleton').evaluate(canvas => {
+    const pixels = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+    return pixels.some((value,i) => i % 4 === 3 && value > 0);
+  }), 'Detected hand must draw a visible skeleton');
   assert.ok(requests.includes(missing));
   console.log('Recovered and detected a hand after retry, requests:', requests.length);
   await click(camera);
