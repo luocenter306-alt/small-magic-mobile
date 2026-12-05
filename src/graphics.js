@@ -3,7 +3,7 @@ export const PRESETS = {
   low: { scale: 40, height: 360, particles: 15, fps: 30, grass: 0, flowers: 0, shadows: 0, samples: 0, rays: false, bloom: false },
   medium: { scale: 60, height: 540, particles: 30, fps: 45, grass: 10, flowers: 10, shadows: 0, samples: 0, rays: false, bloom: false },
   high: { scale: 100, height: 1080, particles: 75, fps: 60, grass: 60, flowers: 60, shadows: 2048, samples: 2, rays: true, bloom: true },
-  ultra: { scale: 125, height: 1440, particles: 100, fps: 60, grass: 100, flowers: 100, shadows: 4096, samples: 4, rays: true, bloom: true },
+  ultra: { scale: 125, height: 1440, particles: 100, fps: 60, grass: 70, flowers: 70, shadows: 2048, samples: 2, rays: true, bloom: true },
 };
 export const DEFAULT_PRESET = navigator.maxTouchPoints > 0 || globalThis.matchMedia?.('(pointer: coarse)').matches ? 'low' : 'high';
 const detailFields = ['grass', 'flowers', 'shadows', 'samples', 'rays', 'bloom'];
@@ -11,6 +11,7 @@ export function presetName(value) {
   if (typeof value === 'string' && Object.hasOwn(PRESETS, value)) return value;
   // Older presets were saved as an object. Keep the prior level when its scene details match.
   if (value && typeof value === 'object') {
+    if (value.grass === 100 && value.flowers === 100 && value.shadows === 4096 && value.samples === 4) return 'ultra';
     if (value.grass === 30 && value.flowers === 30 && value.shadows === 1024 && value.samples === 2) return 'high';
     return Object.keys(PRESETS).find(key => detailFields.every(field => value[field] === PRESETS[key][field])) ?? DEFAULT_PRESET;
   }
@@ -46,12 +47,12 @@ export function setVegetationCounts(layers, config, capacity = 100) {
 
 // Measure presented frames, independent of simulation ticks. Drop quickly under
 // sustained load and require several healthy windows before increasing resolution.
-export function adaptiveResolution(target, initial = 1) {
-  let level = Math.round(initial * 10), start, previous, frames = 0, healthy = 0;
+export function adaptiveResolution(target, initial = 1, onSlow) {
+  let level = Math.round(initial * 10), start, previous, frames = 0, healthy = 0, slow = 0;
   return now => {
     if (start === undefined || now - previous > 2000 || now < previous) {
       start = previous = now;
-      frames = healthy = 0;
+      frames = healthy = slow = 0;
       return level / 10;
     }
     previous = now;
@@ -59,6 +60,9 @@ export function adaptiveResolution(target, initial = 1) {
     const elapsed = now - start;
     if (elapsed >= 1500) {
       const ratio = frames * 1000 / elapsed / target;
+      // Ignore brief stalls and stable 30 FPS on displays capped by power saving.
+      slow = frames * 1000 / elapsed < Math.min(29, target * .76) ? slow + 1 : 0;
+      if (slow === 3) onSlow?.();
       if (ratio < .83) level = Math.max(6, level - (ratio < .58 ? 2 : 1));
       healthy = ratio >= .95 ? healthy + 1 : 0;
       if (healthy >= 4) { level = Math.min(10, level + 1); healthy = 0; }

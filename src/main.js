@@ -43,7 +43,7 @@ import { createCleave } from './cleave.js';
 import { createGiant } from './giant.js';
 
 import { optionalResource } from './startup.js';
-import { initTranslations } from './i18n.js';
+import { initTranslations, getLanguage } from './i18n.js';
 import { PRESETS, loadGraphics, renderPixelRatio, adaptiveResolution, createFrameGate } from './graphics.js';
 import { createPlayerOptions } from './options.js';
 // Keep startup awaits inside a function for Safari versions without module-level await.
@@ -451,6 +451,20 @@ for (let i = 0; i < (capture ? 3 : safeStart ? 1 : graphics === PRESETS.low ? 2 
 world.warm?.(false);
 lap('first frames');
 
+let warnedAboutLag = false;
+function warnAboutLag() {
+  if (warnedAboutLag) return;
+  warnedAboutLag = true;
+  const note = document.createElement('div');
+  note.id = 'performance-notice';
+  note.setAttribute('role', 'status');
+  const zh = getLanguage() === 'zh';
+  note.textContent = graphics === PRESETS.low
+    ? (zh ? '帧率偏低，已降低分辨率。若仍卡顿，可暂时关闭摄像头。' : 'Low frame rate. Resolution reduced. Try turning off the camera.')
+    : (zh ? '帧率偏低，已降低分辨率。若仍卡顿，可在「画质」中调低一档。' : 'Low frame rate. Resolution reduced. Try a lower Graphics preset.');
+  document.body.append(note);
+  setTimeout(() => note.remove(), 5000);
+}
 let last = performance.now();
 function run() {
   last = performance.now();
@@ -460,16 +474,17 @@ function run() {
   if (sound && !capture) { if (going || (menuUp && shown)) sound.wake(); else sound.sleep(); }
   const updateGate = createFrameGate(60);
   let rate = graphics.fps, renderGate = createFrameGate(rate);
-  let adapt = adaptiveResolution(rate, resolution);
+  let preset = graphics, adapt = adaptiveResolution(rate, resolution, warnAboutLag);
   renderer.setAnimationLoop(going ? (now) => {
     if (innerWidth !== fitW || innerHeight !== fitH || renderer.getPixelRatio() !== drawRatio()) fitView();
     if (updateGate(now)) {
       tick(Math.max(0, now - last) / 1000, false);
       last = now;
     }
-    if (rate !== graphics.fps) {
+    if (preset !== graphics) {
+      preset = graphics;
       renderGate = createFrameGate(rate = graphics.fps);
-      adapt = adaptiveResolution(rate);
+      adapt = adaptiveResolution(rate, resolution, warnAboutLag);
     }
     if (renderGate(now)) {
       renderFrame();

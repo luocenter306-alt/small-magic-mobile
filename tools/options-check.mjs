@@ -60,8 +60,8 @@ const layers = [[grass1], [grass2], [stem,flower]].map(list => ({ traverse: (fn)
 graphics.setVegetationCounts(layers, graphics.PRESETS.low); assert.equal(grass1.geometry.instanceCount, 0); assert.equal(flower.geometry.instanceCount, 0);
 graphics.setVegetationCounts(layers, graphics.PRESETS.high); assert.equal(grass1.geometry.instanceCount, 180000); assert.equal(stem.geometry.instanceCount, 66000);
 graphics.setVegetationCounts(layers, graphics.PRESETS.ultra);
-assert.equal(grass1.geometry.instanceCount, 300000);
-assert.equal(stem.geometry.instanceCount, 110000);
+assert.equal(grass1.geometry.instanceCount, 210000);
+assert.equal(stem.geometry.instanceCount, 77000);
 assert.equal(graphics.presetName({grass:30,flowers:30,shadows:1024,samples:2}), 'high');
 for (const cap of [30, 45, 60]) {
   for (const rate of [30, 60, 90, 120, 144, 240]) {
@@ -90,3 +90,14 @@ assert.equal(adapt(stamp+=5000),.6);
 for (let i=0;i<900;i++) adapt(stamp+=1000/30);
 assert.equal(adapt(stamp),1);
 console.log('Adaptive resolution floor, pause and recovery passed.');
+
+assert.equal(graphics.PRESETS.ultra.shadows,2048);
+assert.equal(graphics.PRESETS.ultra.samples,2);
+assert.equal(graphics.presetName({grass:100,flowers:100,shadows:4096,samples:4}), 'ultra');
+let warnings = 0;
+const monitor = graphics.adaptiveResolution(60,1,()=>warnings++);
+for (let i=0;i<=180;i++) monitor(i*1000/30);
+for (let i=1;i<=30;i++) monitor(6000+i*100);
+assert.equal(warnings,0);
+for (let i=31;i<=100;i++) monitor(6000+i*100);
+assert.equal(warnings,1);
