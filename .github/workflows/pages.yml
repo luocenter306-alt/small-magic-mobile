@@ -22,13 +22,6 @@ jobs:
       - run: npm run test:hands
       - run: npm run test:options
       - run: npm run build
-      - name: Build webcam gesture edition
-        working-directory: gesture
-        run: |
-          npm ci
-          node --test tools/gesture.test.mjs
-          npm run build
-          mv dist ../dist/gesture
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
