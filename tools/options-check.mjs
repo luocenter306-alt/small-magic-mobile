@@ -18,14 +18,14 @@ const api = createPlayerOptions(graphics.PRESETS.high, (config) => { applied = c
 const settle = async () => { await new Promise(resolve => setTimeout(resolve, 0)); };
 const el = (id) => document.getElementById(id);
 const buttons = [...el('graphics-panel').querySelectorAll('[data-preset]')];
-el('language-switch').click(); await settle();
+setLanguage(getLanguage() === 'en' ? 'zh' : 'en'); await settle();
 assert.equal(getLanguage(), 'zh'); assert.equal(document.documentElement.lang, 'zh-CN');
 assert.equal(el('spell').textContent, '火焰'); assert.equal(el('pause').textContent, '已暂停');
-assert.equal(el('graphics-open').textContent, '画面'); assert.equal(el('language-switch').textContent, 'English');
+assert.equal(el('graphics-open').textContent, '画面'); assert.equal(el('language-switch'), null);
 assert.deepEqual(buttons.map(button => button.textContent), ['低', '中', '高']);
 assert.equal(el('fullscreen-toggle').textContent, '全屏');
 el('spell').textContent = 'Cleave'; await settle(); assert.equal(el('spell').textContent, '斩击');
-el('language-switch').click(); await settle(); assert.equal(el('spell').textContent, 'Cleave');
+setLanguage(getLanguage() === 'en' ? 'zh' : 'en'); await settle(); assert.equal(el('spell').textContent, 'Cleave');
 assert.equal(el('graphics-open').textContent, 'Graphics');
 assert.deepEqual(buttons.map(button => button.textContent), ['Low', 'Medium', 'High']);
 assert.equal(el('graphics-panel').querySelectorAll('select, input').length, 0);

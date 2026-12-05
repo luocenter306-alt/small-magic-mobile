@@ -1,4 +1,4 @@
-import { getLanguage, setLanguage, onLanguageChange, t } from './i18n.js';
+import { getLanguage } from './i18n.js';
 import { PRESETS, saveGraphics, presetName } from './graphics.js';
 import './options.css';
 
@@ -10,7 +10,6 @@ export function createPlayerOptions(initial, apply) {
     <div class="player-tools">
       <button id="fullscreen-toggle" type="button" aria-pressed="false">Fullscreen</button>
       <button id="graphics-open" type="button" aria-expanded="false" aria-controls="graphics-panel">Graphics</button>
-      <button id="language-switch" type="button" data-no-translate></button>
     </div>
     <p id="fullscreen-notice" role="status" hidden>Fullscreen is unavailable here. Try opening the game in your browser.</p>
     <section id="graphics-panel" role="dialog" aria-labelledby="graphics-title" hidden>
@@ -25,7 +24,6 @@ export function createPlayerOptions(initial, apply) {
   const panel = root.querySelector('#graphics-panel');
   const open = root.querySelector('#graphics-open');
   const closeButton = root.querySelector('#graphics-close');
-  const language = root.querySelector('#language-switch');
   const fullscreen = root.querySelector('#fullscreen-toggle');
   const notice = root.querySelector('#fullscreen-notice');
   const presets = [...root.querySelectorAll('[data-preset]')];
@@ -44,15 +42,6 @@ export function createPlayerOptions(initial, apply) {
       draw();
     });
   }
-  const lang = () => {
-    const chinese = getLanguage() === 'zh';
-    language.textContent = chinese ? 'English' : '中文';
-    language.setAttribute('aria-label', t(chinese ? 'Switch to English' : 'Switch to Chinese'));
-  };
-  language.addEventListener('click', () => setLanguage(getLanguage() === 'zh' ? 'en' : 'zh'));
-  onLanguageChange(lang);
-  lang();
-
   let noticeTimer;
   const syncFullscreen = () => {
     const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);

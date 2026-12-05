@@ -723,6 +723,17 @@ if (!capture) {
       });
       handMode = { gestures, camera };
     }
+    document.getElementById('spells')?.addEventListener('click', event => {
+      const button = event.target.closest('[data-spell]');
+      if (!button || !begun || paused || duel || !spells) return;
+      const index = Number(button.dataset.spell);
+      input.touch?.clear();
+      handMode?.gestures.clear();
+      if (SPELLS[index].key !== 'cleave') handMode?.camera.stop();
+      spells.cancelCast();
+      casting = false;
+      spells.select(index);
+    });
     createTouchControls(input, {
       state: () => ({ begun, paused, menu: Boolean(menu?.shown) }),
       pause: () => { if (net?.playing) page('pause'); else setPaused(true); },

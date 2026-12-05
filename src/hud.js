@@ -55,7 +55,7 @@ export function spellBar(box, spells, art = 'ui/') {
   const row = document.createElement('div'); row.className = 'row'; box.appendChild(row);
   const name = document.createElement('div'); name.className = 'name'; box.appendChild(name);
   const items = spells.map((s, i) => {
-    const it = document.createElement('div');
+    const it = document.createElement('button'); it.type = 'button'; it.dataset.spell = i; it.setAttribute('aria-label', s.name);
     it.className = 'spell'; it.style.setProperty('--c', s.colour);
     const svg = el('svg', { viewBox: '-20 -20 40 40' }, null);
     el('circle', { r: 18.6, class: 'disc' }, svg);
@@ -82,6 +82,7 @@ export function spellBar(box, spells, art = 'ui/') {
     select(i) {
       if (i === now) return;
       if (items[now]) { items[now].classList.remove('on'); items[now].style.removeProperty('--g'); }
+      items.forEach((item, index) => item.setAttribute('aria-pressed', String(index === i)));
       now = i; told = 0;
       items[i]?.classList.add('on');
       name.textContent = spells[i]?.name ?? ''; name.style.setProperty('--c', spells[i]?.colour ?? '#fff');

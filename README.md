@@ -75,9 +75,9 @@ frame scheduling on simulated 30–240 Hz displays. Build and DOM checks do not 
 
 ## Playing on a phone
 
-Tap **Tap to begin**. Drag the left joystick to move and swipe the scene to aim. Tap **Choose spell** to open the list and select a spell. Hold **Cast** to charge or channel it. Tap **Jump** to jump or use **Dash / sprint** to move faster.
+Tap **Tap to begin**. Drag the left joystick to move and swipe the scene to aim. Tap a spell icon at the top left to select it. Hold **Cast** to charge or channel it. Tap **Jump** to jump or use **Dash / sprint** to move faster.
 
-For **Cleave**, tap Cast once to stop time. Swipe the scene to draw a cut and lift to release. Use **Cancel cut** to exit or **Reset** to rebuild the meadow.
+For **Cleave**, tap Cast once to stop time. Swipe the scene to draw a cut and lift to release. Tap the selected spell icon to cancel or **Reset** to rebuild the meadow.
 
 Tap **Camera** to select Cleave and enable hand gestures. Hold an open palm to aim, pinch thumb and index finger and move to draw a cut, then release the pinch to strike. Hold a fist for about a second to reset the meadow. Use the HTTPS site on a phone. Camera frames are processed locally. **Close camera** stops the stream.
 

@@ -4,7 +4,7 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
   const root = document.createElement('div');
   root.id = 'touch-controls';
   root.setAttribute('aria-label', 'Touch game controls');
-  root.innerHTML = `<div class="touch-top"><button type="button" data-action="pause">Pause</button>${duel ? '' : '<button type="button" data-action="reset">Reset</button><button type="button" data-action="cancel">Cancel cut</button>'}</div>
+  root.innerHTML = `<div class="touch-top">${duel ? '<button type="button" data-action="pause">Pause</button>' : '<button type="button" data-action="reset">Reset</button>'}</div>
     <div id="touch-stick" aria-label="Move joystick"><i></i><span>MOVE</span></div>
     <div class="touch-actions${duel ? ' duel-actions' : ''}">
       <button type="button" data-hold="dash">${duel ? 'Dash' : 'Dash / sprint'}</button>
@@ -12,7 +12,7 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
       ${duel ? '<button type="button" data-hold="ward">Ward</button><button type="button" data-hold="frost">Frost</button><button type="button" data-hold="wall">Wall of stone</button><button type="button" data-hold="blast">Explosion</button>' : ''}
       <button type="button" data-hold="cast" class="touch-cast">${duel ? 'Lightning / fire' : 'Cast'}<br><small>hold to charge</small></button>
     </div>
-    ${duel ? '' : `<div class="touch-spells"><button type="button" data-action="spells">Choose spell</button>${toggleCamera ? '<button type="button" data-action="camera" aria-pressed="false">Camera</button>' : ''}</div>`}`;
+    ${duel ? '' : `<div class="touch-spells">${toggleCamera ? '<button type="button" data-action="camera" aria-pressed="false">Camera</button>' : ''}</div>`}`;
   document.body.append(root);
   const viewport = document.defaultView.visualViewport;
   const fitControls = () => {
