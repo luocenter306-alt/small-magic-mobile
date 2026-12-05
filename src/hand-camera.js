@@ -26,7 +26,20 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
   const video = preview.querySelector('video'), status = preview.querySelector('.hand-status');
   const dot = preview.querySelector('.hand-dot');
   const guide = preview.querySelector('.hand-guide');
+  video.muted = video.defaultMuted = video.playsInline = true;
+  video.setAttribute('webkit-playsinline', '');
+  const feed = document.createElement('canvas');
+  const ctx = feed.getContext('2d', { alpha: false });
+  const retry = document.createElement('button');
+  retry.textContent = 'Retry camera';
+  retry.hidden = true;
+  retry.onclick = () => document.querySelector('[data-action="camera"]')?.click();
+  preview.append(retry);
   let active;
+  function deadline(session, ms, message) {
+    clearTimeout(session.timer);
+    session.timer = setTimeout(() => { if (active === session) fail(message); }, ms);
+  }
 
   function show(message) {
     preview.hidden = false;
@@ -37,6 +50,7 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
     const session = active;
     active = undefined;
     if (session) {
+      clearTimeout(session.timer);
       cancelAnimationFrame(session.raf);
       session.stream?.getTracks().forEach(track => track.stop());
       if (session.model) {
@@ -53,11 +67,14 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
   function fail(message) {
     stop();
     show(message);
+    retry.hidden = false;
+    guide.hidden = true;
     preview.classList.add('camera-error');
   }
 
   async function start() {
     stop();
+    retry.hidden = true;
     preview.classList.remove('camera-error');
     if (!navigator.mediaDevices?.getUserMedia) {
       fail('Open the HTTPS game link to use the camera.');
@@ -67,6 +84,7 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
     active = session;
     guide.hidden = true;
     show('Waiting for camera permission…');
+    deadline(session, 45000, 'Camera permission timed out. Check site permissions and retry.');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
@@ -77,16 +95,20 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
       for (const track of stream.getVideoTracks()) {
         track.addEventListener('ended', () => { if (active === session) fail('Camera disconnected. Tap Camera to retry.'); });
       }
+      deadline(session, 12000, 'Camera preview stalled. Tap Retry camera.');
       video.srcObject = stream;
       await video.play();
       if (active !== session) return;
       show('Loading hand tracking…');
+      deadline(session, 45000, 'Tracking download timed out. Check your connection and retry.');
       await loadLibrary();
+      if (active === session) show('Preparing gesture model…');
       if (active !== session) return;
       const model = session.model = new window.Hands({ locateFile: file => new URL(file, base).href });
       model.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
       model.onResults(({ multiHandLandmarks }) => {
         if (active !== session || !canTrack()) return;
+        if (!session.ready) { session.ready = true; guide.hidden = false; show('Show one hand'); }
         const hand = multiHandLandmarks?.[0] ?? null;
         const aspect = video.videoWidth / video.videoHeight || 4 / 3;
         dot.hidden = !hand;
@@ -99,25 +121,35 @@ export function createHandCamera({ onSample, onStop, canTrack }) {
       session.pending = model.initialize();
       await session.pending;
       if (active !== session) return;
-      guide.hidden = false;
-      show('Show one hand');
+      show('Checking first camera frame…');
+      deadline(session, 15000, 'No camera frames. Tap Retry camera.');
       let sentAt = -Infinity, lastFrame = -1, busy = false;
       const tick = now => {
         if (active !== session) return;
         session.raf = requestAnimationFrame(tick);
-        if (busy || !canTrack() || video.readyState < 2 || now - sentAt < 50 || video.currentTime === lastFrame) return;
+        if (!canTrack()) { clearTimeout(session.timer); session.timer = null; return; }
+        if (!session.timer) deadline(session, 15000, 'No camera frames. Tap Retry camera.');
+        if (busy || video.readyState < 2 || !video.videoWidth || now - sentAt < 66 || video.currentTime === lastFrame) return;
         sentAt = now;
         lastFrame = video.currentTime;
         busy = true;
-        session.pending = Promise.resolve().then(() => model.send({ image: video }));
+        session.pending = Promise.resolve().then(() => {
+          if (active !== session) return;
+          const width = 320, height = Math.round(width * video.videoHeight / video.videoWidth);
+          if (feed.width !== width || feed.height !== height) { feed.width = width; feed.height = height; }
+          ctx.drawImage(video, 0, 0, width, height);
+          return model.send({ image: feed });
+        }).then(() => {
+          if (active === session) deadline(session, 15000, 'No camera frames. Tap Retry camera.');
+        });
         session.pending.catch(() => {
           if (active === session) fail('Hand tracking could not start. Tap Camera to retry.');
         }).finally(() => { busy = false; });
       };
-      session.ready = true;
       session.raf = requestAnimationFrame(tick);
     } catch (error) {
       if (active !== session) return;
+      console.warn('Camera startup failed', error.name, error.message);
       if (error.name === 'NotAllowedError') fail('Camera blocked. Allow camera access in your browser and retry.');
       else if (error.name === 'NotFoundError') fail('No camera found.');
       else if (error.name === 'NotReadableError') fail('Camera is busy. Close other camera apps and retry.');

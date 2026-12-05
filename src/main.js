@@ -43,10 +43,11 @@ import { createCleave } from './cleave.js';
 import { createGiant } from './giant.js';
 
 import { initTranslations } from './i18n.js';
-import { loadGraphics, renderPixelRatio, createFrameGate } from './graphics.js';
+import { PRESETS, loadGraphics, renderPixelRatio, createFrameGate } from './graphics.js';
 import { createPlayerOptions } from './options.js';
 initTranslations();
-let graphics = loadGraphics();
+const safeStart = new URLSearchParams(location.search).has('safe');
+let graphics = safeStart ? PRESETS.low : loadGraphics();
 let applyGraphics = () => {};
 const playerOptions = createPlayerOptions(graphics, (next) => { graphics = next; applyGraphics(); });
 const q = new URLSearchParams(location.search);
@@ -132,7 +133,7 @@ const staff = q.has('nostaff') ? null : createStaff({ air, atlas: world.atlas })
 if (staff) { staff.resize(innerWidth / innerHeight); fitting.push(() => staff.resize(innerWidth / innerHeight)); }
 // Wizards: the figure every player is seen as. One is your own, seen only when the view is from behind him (V);
 // the other stands for another player, and for now goes through what a player does by himself, a few paces along the way.
-const wizards = q.has('nowizard') ? null : await loadWizard({ air, world, scene }).catch((e) => { console.warn('no wizard:', e?.message ?? e); return null; });
+const wizards = safeStart || q.has('nowizard') ? null : await loadWizard({ air, world, scene }).catch((e) => { console.warn('no wizard:', e?.message ?? e); return null; });
 // (no wizard in this copy: then there is no duel, and it is the sandbox whole, with its spells and its buildings)
 if (duelling && !wizards) {
   duelling = false;
@@ -169,7 +170,7 @@ scene.add(fx.group);
 // (They are raised before the fire is made: nothing grows through their paving, so nothing burns there.)
 say('Raising the walls');
 await turn();
-const ruin = q.has('noruin') || duelling ? null : await createRuin({ air, meadow: world, scene, fx, say, turn }).catch((e) => { console.warn('no buildings:', e); return null; });
+const ruin = safeStart || q.has('noruin') || duelling ? null : await createRuin({ air, meadow: world, scene, fx, say, turn }).catch((e) => { console.warn('no buildings:', e); return null; });
 if (ruin) world.blockers = (f) => { ruin.block(f); world.capBlock?.(f); };
 // (no WebGPU, or it failed: the meadow and the spells are all there, the buildings are not, and they are told why)
 else if (!q.has('noruin') && !duelling) lack('No buildings here: this browser has no WebGPU');
@@ -280,6 +281,7 @@ function tick(dt, draw = true) {
   air.uniforms.uNow.value += dt * pace - dt * back;
   const inp = input.read(dt);
   if (deaf) { inp.move.x = inp.move.y = 0; inp.look.x = inp.look.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.cast = null; inp.spell = 0; inp.zoom = 0; inp.duel = null; inp.view = false; }
+  if (!deaf && inp.cutPoint) cleave?.point(...inp.cutPoint);
   if (!deaf && handMode?.camera.active) {
     const gesture = handMode.gestures.read(performance.now(), inp.cast);
     inp.cast = gesture.cast;
@@ -400,16 +402,18 @@ void head;
 
 say('Letting the light in');
 await turn();
-if (!capture) await post.compile(scene, camera, staff);
+if (!capture && !safeStart) await Promise.race([post.compile(scene, camera, staff), new Promise(resolve => setTimeout(resolve, 12000))]);
 lap('shaders');
 // The first frames are drawn before Patch is told the demo is ready, and each is waited for: the card builds a
 // good deal the first time it draws a thing, after JavaScript has gone on, and that must not land after ready.
 function gpuDone() {
   const gl = renderer.getContext(), sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!sync) return;
+  const until = performance.now() + 2000;
   gl.flush();
   return new Promise((resolve) => {
     const poll = () => {
-      if (gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED) return void setTimeout(poll, 4);
+      if (!gl.isContextLost() && performance.now() < until && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED) return void setTimeout(poll, 4);
       gl.deleteSync(sync);
       resolve();
     };
@@ -431,7 +435,7 @@ function warmMagic() {
   world.warm?.(true);
 }
 timings.warm = [];
-for (let i = 0; i < (capture ? 3 : 6); i++) {
+for (let i = 0; i < (capture ? 3 : graphics === PRESETS.low ? 2 : 6); i++) {
   const t = performance.now();
   if (i > 0) warmMagic();
   tick(1 / 60);
@@ -569,7 +573,7 @@ if (!capture) {
         ['Jump button', 'Tap to jump; hold for an upward dash'],
         duel ? ['Dash', 'Tap to dash; hold Jump to dash upward'] : ['Dash / sprint button', 'Tap to dash; hold to sprint; hold Jump to dash upward'],
         ...(duel ? [['Duel actions', 'Tap for lightning or hold for fire. Hold Ward or Frost. Tap Wall of stone or Explosion to cast.']] : [['Choose spell', 'Open the list and tap the spell you want']]),
-        ...(!duel ? [['Cleave spell', 'Select Cleave, tap Cast to stop time; hold Cast and swipe the world, then release Cast to cut'],
+        ...(!duel ? [['Cleave spell', 'Tap Cast, swipe to aim, lift to release'],
         ['Cancel cut button', 'Cancel the current cut'],
         ['Camera', 'Open palm to aim. Pinch, move, then release to cut. Hold a fist to reset.'],
         ['Reset button', 'Reset the meadow']] : []),
@@ -722,8 +726,10 @@ if (!capture) {
     createTouchControls(input, {
       state: () => ({ begun, paused, menu: Boolean(menu?.shown) }),
       pause: () => { if (net?.playing) page('pause'); else setPaused(true); },
-      reset: resetMeadow,
+      reset: () => { input.touch?.clear(); resetMeadow(); },
       chooseSpell: () => { setPaused(true); page('spells'); },
+      cutAiming: () => cleave?.phase === 'aim',
+      isCut: () => SPELLS[spells?.selected]?.key === 'cleave',
       toggleCamera: handMode && (() => {
         const camera = handMode.camera;
         if (camera.active) { camera.stop(); return; }
@@ -733,12 +739,13 @@ if (!capture) {
         input.touch.cameraActive(true);
         camera.start().finally(() => input.touch.cameraActive(camera.active));
       }),
-      cancel: () => { handMode?.gestures.clear(); input.touch?.clear(); cleave?.cancel(); },
+      cancel: () => { input.touch?.clear(); handMode?.gestures.clear(); input.touch?.clear(); cleave?.cancel(); },
       interrupt: () => { handMode?.gestures.clear(); spells?.cancelCast(); casting = false; duel?.forget(); },
       wake: () => { sound?.wake(); music?.wake(); },
       duel: Boolean(duel),
     });
   }
+  document.getElementById("boot-retry")?.remove();
   ready = true;
   bar?.style.setProperty('--p', 1);
   loading?.remove();

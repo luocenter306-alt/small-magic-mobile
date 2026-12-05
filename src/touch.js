@@ -1,6 +1,6 @@
 import './touch.css';
 
-export function createTouchControls(input, { state, pause, reset, chooseSpell, toggleCamera, cancel, interrupt, wake, duel = false }) {
+export function createTouchControls(input, { state, pause, reset, chooseSpell, toggleCamera, isCut, cutAiming, cancel, interrupt, wake, duel = false }) {
   const root = document.createElement('div');
   root.id = 'touch-controls';
   root.setAttribute('aria-label', 'Touch game controls');
@@ -29,6 +29,18 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
   const held = new Map();
   const edges = new Set();
   const castTransitions = [];
+  const castButton = root.querySelector('[data-hold="cast"]');
+  let armed = false, swipe = null, cutPoint = null;
+  const point = e => {
+    const r = input.el.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1];
+  };
+  function arm(value) {
+    armed = value;
+    castButton.classList.toggle('held', value);
+    castButton.setAttribute('aria-pressed', String(value));
+    if (!value) { swipe = null; cutPoint = null; }
+  }
   let movement = { x: 0, y: 0 };
   let look = { x: 0, y: 0 };
   let moving = null;
@@ -50,7 +62,8 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
     if (looking?.id === id) looking = null;
   };
   const clear = () => {
-    const casting = has('cast') || castTransitions.length > 0;
+    const casting = armed || has('cast') || castTransitions.length > 0;
+    arm(false);
     for (const id of held.keys()) release(id);
     release(moving);
     looking = null;
@@ -61,7 +74,7 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
   };
   const capture = (e) => {
     e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* Safari can already have released capture. */ }
     wake?.();
   };
   const moveStick = (e) => {
@@ -86,6 +99,13 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
       if (e.pointerType !== 'touch' || !available()) return;
       capture(e);
       const name = button.dataset.hold;
+      if (!duel && isCut?.() && name === 'cast') {
+        if (armed) { clear(); return; }
+        arm(true);
+        if (!cutAiming?.()) castTransitions.push(true, false);
+        held.set(e.pointerId, name);
+        return;
+      }
       if (!has(name)) {
         if (name === 'cast') castTransitions.push(true);
         else edges.add(name);
@@ -94,8 +114,16 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
       button.classList.add('held');
     });
   }
-  const actions = { pause, reset, spells: chooseSpell, camera: toggleCamera, cancel };
+  const actions = { pause, reset, spells: chooseSpell, camera: toggleCamera, isCut, cutAiming, cancel };
   for (const button of root.querySelectorAll('[data-action]')) {
+    // Use the trusted native click for camera permission, including Safari.
+    if (button.dataset.action === 'camera') {
+      button.addEventListener('click', e => {
+        e.stopPropagation();
+        if (available()) toggleCamera?.();
+      });
+      continue;
+    }
     let pressed = null;
     button.addEventListener('pointerdown', e => {
       if (e.pointerType !== 'touch' || !available()) return;
@@ -120,24 +148,35 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
   input.el.addEventListener('pointerdown', e => {
     if (e.pointerType !== 'touch' || !available() || looking) return;
     capture(e);
+    if (armed) {
+      swipe = e.pointerId;
+      if (isCut?.()) castTransitions.push({ point: cutPoint = point(e) });
+    }
     looking = { id: e.pointerId, x: e.clientX, y: e.clientY };
   });
   input.el.addEventListener('pointermove', e => {
     if (looking?.id !== e.pointerId) return;
+    if (cutPoint) { cutPoint = point(e); return; }
     look.x += e.clientX - looking.x;
     look.y += e.clientY - looking.y;
     looking.x = e.clientX;
     looking.y = e.clientY;
   });
   const interruptPointer = (e) => {
-    const casting = held.get(e.pointerId) === 'cast';
+    const casting = held.get(e.pointerId) === 'cast' || swipe === e.pointerId;
     release(e.pointerId);
-    if (casting && !has('cast')) { castTransitions.length = 0; interrupt?.(); }
+    if (casting && !has('cast')) { arm(false); castTransitions.length = 0; interrupt?.(); }
   };
   addEventListener('pointerup', e => {
     const casting = held.get(e.pointerId) === 'cast';
     release(e.pointerId);
-    if (casting && !has('cast')) castTransitions.push(false);
+    if (!duel && casting && armed) castButton.classList.add('held');
+    if (swipe === e.pointerId) {
+      const end = cutPoint && point(e);
+      arm(false);
+      // Apply the final swipe delta before the release edge.
+      castTransitions.push(end ? { point: end } : true, false);
+    } else if (!armed && casting && !has('cast')) castTransitions.push(false);
   });
   addEventListener('pointercancel', interruptPointer);
   addEventListener('lostpointercapture', interruptPointer);
@@ -150,7 +189,9 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
       frame.move = { ...movement };
       frame.look.x = look.x * input.sensitivity;
       frame.look.y = look.y * input.sensitivity;
-      frame.cast = castTransitions.shift() ?? has('cast');
+      const edge = castTransitions.shift();
+      frame.cutPoint = edge?.point ?? (edge == null ? cutPoint : null);
+      frame.cast = edge?.point ? true : edge ?? (armed ? swipe !== null : has('cast'));
       frame.jump = edges.has('jump');
       frame.jumpHeld = has('jump');
       frame.dash = edges.has('dash');
@@ -175,7 +216,14 @@ export function createTouchControls(input, { state, pause, reset, chooseSpell, t
       if (button) button.textContent = value ? 'Close camera' : 'Camera';
     },
   };
+  let wasCut = false;
   const sync = () => {
+    const cut = Boolean(!duel && isCut?.());
+    if (cut !== wasCut) {
+      if (armed || has('cast')) clear();
+      castButton.querySelector('small').textContent = cut ? 'Tap then swipe' : 'hold to charge';
+      wasCut = cut;
+    }
     const wasVisible = !root.hidden;
     root.hidden = !available();
     if (root.hidden && wasVisible) clear();

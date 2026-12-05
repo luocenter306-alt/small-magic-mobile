@@ -290,7 +290,9 @@ export async function createWorld({ air, scene, say, turn, graphics }) {
   await turn();
   {
     const N = DN, h = heightData = new Uint16Array(N * N * 4), kind = kindMap = new Uint8Array(N * N * 4);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      if (j % 32 === 0) { say(`Waking the meadow ${Math.round(j / N * 100)}%`); await turn(); }
+      for (let i = 0; i < N; i++) {
       const x = MAP.x0 + ((i + 0.5) / N) * MAP.size, z = MAP.z0 + ((j + 0.5) / N) * MAP.size, k = (j * N + i) * 4, y = ground(x, z);
       madeAt[j * N + i] = y; h[(j * N + i) * 4] = THREE.DataUtils.toHalfFloat(y);
       // the path, the lanes that leave it for each door, and the yards trodden bare
@@ -302,6 +304,7 @@ export async function createWorld({ air, scene, say, turn, graphics }) {
       const drift = Math.max(0.07 + 0.62 * sstep(0.12, 0.6, noise(x * 0.035 + 50, z * 0.035) + 0.5 * noise(x * 0.11, z * 0.11 + 9)), sstep(0, 0.5, inside(GARDENS, x, z))) * (1 - path) * (1 - shore);
       const grass = (1 - path) * sstep(WATER + 0.02, WATER + 0.22, y) * (1 - 0.55 * sstep(3.2, 1.6, ring));
       kind[k] = path * 255; kind[k + 1] = shore * 255; kind[k + 2] = drift * 255; kind[k + 3] = grass * 255;
+      }
     }
     const tex = (data, format, type) => { const t = new THREE.DataTexture(data, N, N, format, type); t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t; };
     U.tHeight.value = tex(h, THREE.RGBAFormat, THREE.HalfFloatType);
@@ -462,13 +465,22 @@ export async function createWorld({ air, scene, say, turn, graphics }) {
   gl_FragColor = vec4(air(lit(cCol, cSun * (vFace > 0.5 ? 0.8 : 1.0), 1.0) + cCol * lamps(vWorld), vWorld), 1.0);`,
   });
   // grass in two rings, and the flowers
-  const vegetation = [
-    createGrass(air, { count: 300000, tile: 30, segs: 4, fade: [10, 15, 6, -100], size: [0.016, 0.42, 0.012], seed: 11 }),
-    createGrass(air, { count: 420000, tile: 104, segs: 2, fade: [34, 52, 14, 9], size: [0.03, 0.46, 0.022], seed: 23 }),
-    createFlowers(air, { count: 110000, tile: 84, fade: [32, 42, 8, -100], seed: 37 }),
-  ];
-  group.add(...vegetation);
-  setVegetationCounts(vegetation, graphics);
+  let vegetation;
+  function updatePlants(config) {
+    if (!vegetation && !config.grass && !config.flowers) return;
+    if (!vegetation) {
+      vegetation = [
+        createGrass(air, { count: 90000, tile: 30, segs: 4, fade: [10, 15, 6, -100], size: [0.016, 0.42, 0.012], seed: 11 }),
+        createGrass(air, { count: 126000, tile: 104, segs: 2, fade: [34, 52, 14, 9], size: [0.03, 0.46, 0.022], seed: 23 }),
+        createFlowers(air, { count: 33000, tile: 84, fade: [32, 42, 8, -100], seed: 37 }),
+      ];
+      group.add(...vegetation);
+    
+    
+    }
+    setVegetationCounts(vegetation, config, 30);
+  }
+  updatePlants(graphics);
 
   // ============================================================================================================= water
   {
@@ -832,7 +844,7 @@ export async function createWorld({ air, scene, say, turn, graphics }) {
   Object.assign(world_, {
     ground, colliders, home: HOME, edge: EDGE, water: WATER, trees, paint,
     setGraphics(config) {
-      setVegetationCounts(vegetation, config);
+      updatePlants(config);
       lamp.castShadow = Boolean(config.shadows);
       const size = config.shadows || 512;
       if (lamp.shadow.mapSize.x !== size) {

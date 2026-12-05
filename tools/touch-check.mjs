@@ -14,8 +14,10 @@ const { createTouchControls } = await import(`data:text/javascript;base64,${Buff
 const { Input } = await import('../src/input.js');
 const canvas = document.createElement('canvas'); document.body.append(canvas);
 const input = new Input(canvas);
+let cut = false;
 let begun = false, paused = false, menu = false, selected = 0, resets = 0, cancels = 0;
 const touch = createTouchControls(input, {
+  isCut: () => cut,
   state: () => ({ begun, paused, menu }), pause: () => { paused = true; touch.clear(); },
   reset: () => resets++, chooseSpell: () => { selected++; }, cancel: () => cancels++,
 });
@@ -50,6 +52,19 @@ fire(button('jump'), 'pointerup', 5); assert(!read().jumpHeld);
 fire(stick, 'lostpointercapture', 2); assert.equal(read().move.x, 0);
 fire(canvas, 'pointerup', 3);
 fire(button('dash'), 'pointerup', 6);
+fire(button('cast'), 'pointerdown', 21);
+assert(read().cast);
+fire(button('cast'), 'pointerup', 21);
+assert(!read().cast, 'ordinary spells release when the button is lifted');
+cut = true;
+canvas.getBoundingClientRect = () => ({left:0,top:0,width:400,height:200});
+fire(button('cast'),'pointerdown',23); fire(button('cast'),'pointerup',23);
+fire(canvas,'pointerdown',24,100,100); fire(canvas,'pointerup',24,300,100);
+assert(read().cast); assert(!read().cast);
+assert.deepEqual(read().cutPoint,[-0.5,0]);
+assert.deepEqual(read().cutPoint,[0.5,0]);
+assert(!read().cast);
+cut = false;
 action('spells'); assert.equal(selected, 1);
 action('reset'); action('cancel'); assert.equal(resets, 1); assert.equal(cancels, 1);
 fire(button('cast'), 'pointerdown', 7);

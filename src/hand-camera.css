@@ -31,3 +31,5 @@ body.compact-game #hand-camera video { max-height: 16dvh; }
 @media (max-height: 275px) and (orientation: landscape) {
   body.compact-game #hand-camera { left: calc(112px + env(safe-area-inset-left)); }
 }
+
+#hand-camera button { pointer-events:auto; min-height:44px; width:100%; color:white; background:#624d32; border:1px solid #ffe2a0; border-radius:8px; }

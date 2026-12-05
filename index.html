@@ -157,7 +157,26 @@
     <div id="aim"></div>
     <div id="spells"></div>
     <div id="seek" hidden>Looking for a rival</div>
-    <div id="cut-tip" hidden>Hold Cast and swipe to cut; release to strike</div>
+    <div id="cut-tip" hidden>Tap Cast, swipe to aim, lift to release</div>
+    <button id="boot-retry" hidden style="position:fixed;z-index:9999;bottom:10%;left:50%;transform:translateX(-50%);padding:12px 18px;background:#241e31;color:white;border:1px solid #dbc291;border-radius:10px">轻量重试（关闭建筑物理） / Retry in light mode</button>
+    <script>
+      (() => {
+        const retry = document.getElementById('boot-retry');
+        const offer = () => { retry.hidden = false; };
+        setTimeout(offer, 25000);
+        addEventListener('error', e => { if (e.message || e.target?.tagName === 'SCRIPT') offer(); }, true);
+        addEventListener('unhandledrejection', offer);
+        document.addEventListener('webglcontextlost', () => {
+          if (!retry.isConnected) document.body.append(retry);
+          offer();
+        }, true);
+        retry.onclick = () => {
+          const url = new URL(location.href);
+          url.searchParams.set('safe', Date.now());
+          location.replace(url);
+        };
+      })();
+    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -34,10 +34,10 @@ export function createFrameGate(rate = 60) {
     return true;
   };
 }
-export function setVegetationCounts(layers, config) {
+export function setVegetationCounts(layers, config, capacity = 100) {
   layers.forEach((layer, i) => layer.traverse((mesh) => {
     if (!mesh.geometry?.isInstancedBufferGeometry) return;
     const base = mesh.geometry.getAttribute('seed').count;
-    mesh.geometry.instanceCount = Math.round(base * (i < 2 ? config.grass : config.flowers) / 100);
+    mesh.geometry.instanceCount = Math.min(base, Math.round(base * (i < 2 ? config.grass : config.flowers) / capacity));
   }));
 }
